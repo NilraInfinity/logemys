@@ -403,7 +403,7 @@
     const sinCopia = D.registros.length >= 3 && (!D.exportado || diffDays(D.exportado, f) >= 7);
     const dims = C.dimensiones.map(d => '<div class="dim"><div class="f" aria-hidden="true">' + (sem ? cara(sem[d.id]) : '·') + '</div><div class="d">' + esc(d.emoji + ' ' + d.nombre) + '</div></div>').join('');
     render(
-      '<div class="top">' + brand() + '<span class="chip" title="Racha y escudos">🔥 ' + ra.dias + ' · 🛡️ ' + D.racha.escudos + (D.racha.pausa ? ' · ⏸️' : '') + '</span></div>' +
+      '<div class="top">' + brand() + '<span class="chip gold" title="Racha y escudos">🔥 ' + ra.dias + ' · 🛡️ ' + D.racha.escudos + (D.racha.pausa ? ' · ⏸️' : '') + '</span></div>' +
       '<h2>Hola, ' + esc(D.perfil.apodo) + '</h2>' +
       (ra.rota ? '<div class="panel warn small">Tu racha se reinició, tu progreso sigue intacto. Hoy empieza una nueva.</div>' : '') +
       '<div class="panel score"><p class="small muted">Puntaje</p>' +
@@ -411,8 +411,8 @@
              : '<p class="n">—</p><p class="tiny">Registra tu primer día para ver tu puntaje</p>') +
         (res && res.sinE ? '<p class="tiny" style="margin-top:6px">Estabilidad se estima hasta que hagas la revisión semanal.</p>' : '') + '</div>' +
       '<div class="dims">' + dims + '</div>' +
-      (reto ? '<div class="panel acc"><div class="row between"><p class="small" style="color:var(--acc);font-weight:650">Reto de hoy</p>' +
-        '<button class="link small" id="reto" style="min-height:32px;padding:0 4px;color:var(--acc)">' + (reto.cumplido ? '✓ Hecho' : 'Lo hice') + '</button></div>' +
+      (reto ? '<div class="panel gold"><div class="row between"><p class="small gold-t">💎 Reto de hoy</p>' +
+        '<button class="link small gold-t" id="reto" style="min-height:32px;padding:0 4px">' + (reto.cumplido ? '✓ Hecho' : 'Lo hice') + '</button></div>' +
         '<p style="margin-top:4px">' + esc(textoReto(reto.id)) + '</p></div>' : '') +
       (pm ? '<div class="panel"><p class="small" style="font-weight:650">' + esc(pm.titulo) + '</p><p class="small muted" style="margin-top:4px">' + esc(pm.texto) + '</p></div>' : '') +
       (sinCopia ? '<button class="panel warn small" id="copia" style="text-align:left;font:inherit;color:inherit;cursor:pointer">💾 Haz una copia de tus datos: ' + (D.exportado ? 'hace ' + diffDays(D.exportado, f) + ' días' : 'aún no') + ' exportas.</button>' : '') +
@@ -485,10 +485,10 @@
       '<div class="top">' + brand() + '<span></span></div><div class="spacer"></div>' +
       '<p class="ok" aria-hidden="true">✓</p><h1 style="text-align:center">' + (editado ? 'Registro actualizado' : 'Día registrado') + '</h1>' +
       '<p class="muted" style="text-align:center">🔥 ' + D.racha.dias + ' ' + (D.racha.dias === 1 ? 'día' : 'días') + ' de racha' + (editado ? '' : ' · te tomó ' + r.segundos + ' s') + '</p>' +
-      (rac.escudoGanado ? '<div class="panel acc small" style="text-align:center">🛡️ Ganaste un escudo: protege tu racha si un día no alcanzas a registrar.</div>' : '') +
-      (rac.escudosUsados ? '<div class="panel warn small" style="text-align:center">🛡️ Usaste ' + rac.escudosUsados + ' escudo' + (rac.escudosUsados > 1 ? 's' : '') + ' y tu racha sigue viva.</div>' : '') +
+      (rac.escudoGanado ? '<div class="panel gold small" style="text-align:center">🛡️ Ganaste un escudo: protege tu racha si un día no alcanzas a registrar.</div>' : '') +
+      (rac.escudosUsados ? '<div class="panel gold small" style="text-align:center">🛡️ Usaste ' + rac.escudosUsados + ' escudo' + (rac.escudosUsados > 1 ? 's' : '') + ' y tu racha sigue viva.</div>' : '') +
       (pm ? '<div class="panel"><p class="small" style="font-weight:650">' + esc(pm.titulo) + '</p><p class="small muted" style="margin-top:4px">' + esc(pm.texto) + '</p></div>' : '') +
-      (reto ? '<div class="panel acc"><p class="small" style="color:var(--acc);font-weight:650">Reto de hoy</p><p style="margin-top:4px">' + esc(textoReto(reto.id)) + '</p></div>' : '') +
+      (reto ? '<div class="panel gold"><p class="small gold-t">💎 Reto de hoy</p><p style="margin-top:4px">' + esc(textoReto(reto.id)) + '</p></div>' : '') +
       '<div class="spacer"></div><button class="btn" id="ok">Ir al inicio</button>');
     on('#ok', 'click', inicio);
   }

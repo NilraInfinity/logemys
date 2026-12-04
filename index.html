@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Logemys</title>
 <meta name="description" content="Logemys: un juego de cartas para mirar tu semana. Prototipo de prueba.">
-<meta name="theme-color" content="#F4EFE6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121518" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F6F2EA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0D1A1C" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Logemys">
@@ -17,17 +17,20 @@
 <style>
 :root{
   color-scheme:light dark;
-  --bg:#F4EFE6; --ink:#1C1F23; --muted:#5E625F; --soft:#8A8D88;
-  --card:#FFFFFF; --line:#DDD6C9; --line2:#C9C0B0;
-  --acc:#2D6A56; --acc-ink:#FFFFFF; --acc-bg:#E1EEE8; --acc-line:#2D6A56;
-  --warn:#9A5B12; --warn-bg:#FBEEDC; --dan:#A3302A; --dan-bg:#F9E4E2;
-  --r:14px; --shadow:0 1px 0 rgba(28,31,35,.06), 0 6px 18px -10px rgba(28,31,35,.25);
+  /* Marca Logemys: turquesa quemado (acciones y selección) + dorado (recompensas: racha, escudos, retos). */
+  --bg:#F6F2EA; --ink:#13272A; --muted:#536A6C; --soft:#7F8F90;
+  --card:#FFFFFF; --line:#E0D8C8; --line2:#CFC4AE;
+  --acc:#0E5C61; --acc-ink:#FFFFFF; --acc-bg:#DDEDEC; --acc-line:#0E5C61;
+  --gold:#7E5B10; --gold-bg:#F6E9C8; --gold-line:#C9A24A; --gem:#C9A24A;
+  --warn:#7E5B10; --warn-bg:#F6E9C8; --dan:#A3302A; --dan-bg:#F9E4E2;
+  --r:14px; --shadow:0 1px 0 rgba(19,39,42,.06), 0 6px 18px -10px rgba(19,39,42,.28);
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#121518; --ink:#ECEAE5; --muted:#A9ABA6; --soft:#7E817C;
-  --card:#1C2024; --line:#2B3035; --line2:#3A4046;
-  --acc:#7CC6A9; --acc-ink:#0E1A15; --acc-bg:#173229; --acc-line:#7CC6A9;
-  --warn:#E8B66B; --warn-bg:#33270F; --dan:#F08C84; --dan-bg:#3A1C1A;
+  --bg:#0D1A1C; --ink:#EAF1F0; --muted:#9DB2B2; --soft:#6F8686;
+  --card:#152628; --line:#233A3C; --line2:#2F4A4C;
+  --acc:#4FB8B5; --acc-ink:#06201F; --acc-bg:#123638; --acc-line:#4FB8B5;
+  --gold:#E3C276; --gold-bg:#2E2814; --gold-line:#C9A24A; --gem:#E3C276;
+  --warn:#E3C276; --warn-bg:#2E2814; --dan:#F08C84; --dan-bg:#3A1C1A;
   --shadow:0 1px 0 rgba(0,0,0,.3), 0 8px 20px -12px rgba(0,0,0,.6);
 }}
 *{box-sizing:border-box;min-width:0}
@@ -47,7 +50,10 @@ h3{font-size:16px;font-weight:600}
 .grow{flex:1}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px}
 .brand{font-weight:700;letter-spacing:.01em;display:flex;align-items:center;gap:8px;font-size:16px}
-.brand i{width:16px;height:20px;border-radius:4px;background:var(--acc);display:inline-block;transform:rotate(-8deg);box-shadow:6px 0 0 -1px var(--line2)}
+.brand i{width:14px;height:14px;border-radius:2px;background:var(--gem);display:inline-block;transform:rotate(45deg);box-shadow:inset -4px -4px 0 rgba(0,0,0,.12)}
+.chip.gold{background:var(--gold-bg);border-color:var(--gold-line);color:var(--gold)}
+.panel.gold{border-color:var(--gold-line);background:var(--gold-bg);box-shadow:none}
+.gold-t,.link.gold-t{color:var(--gold);font-weight:650}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:14px;font-weight:600;white-space:nowrap}
 .btn{appearance:none;border:0;border-radius:12px;min-height:50px;padding:12px 16px;font:inherit;font-weight:650;font-size:16px;cursor:pointer;width:100%;
   background:var(--acc);color:var(--acc-ink);display:flex;align-items:center;justify-content:center;gap:8px}

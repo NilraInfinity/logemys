@@ -1,5 +1,5 @@
 /* Logemys · funcionamiento sin conexión. © 2026 Arlington Fernando Martínez Quintero. Todos los derechos reservados. */
-const CACHE = 'logemys-v1.0.0';
+const CACHE = 'logemys-v1.0.1';
 const ARCHIVOS = ['./', './index.html', './app.js', './catalogo.json', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
 
 self.addEventListener('install', e => {
