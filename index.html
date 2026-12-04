@@ -15,6 +15,9 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
+@font-face{font-family:Nunito;src:url(fonts/nunito-latin-400-normal.woff2) format("woff2");font-weight:400 500;font-display:swap}
+@font-face{font-family:Nunito;src:url(fonts/nunito-latin-700-normal.woff2) format("woff2");font-weight:550 700;font-display:swap}
+@font-face{font-family:Nunito;src:url(fonts/nunito-latin-800-normal.woff2) format("woff2");font-weight:750 900;font-display:swap}
 :root{
   color-scheme:light dark;
   /* Marca Logemys: turquesa quemado (acciones y selección) + dorado (recompensas: racha, escudos, retos). */
@@ -35,7 +38,7 @@
 }}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
-body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+body{font:16px/1.45 Nunito,"Segoe UI",Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:clip}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #app{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;
   padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 18px)}
@@ -78,11 +81,11 @@ label.check input{width:22px;height:22px;margin-top:1px;accent-color:var(--acc);
 .mazo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .mazo.dos{grid-template-columns:repeat(2,minmax(0,1fr))}
 .carta{appearance:none;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line2);border-radius:14px;
-  aspect-ratio:3/4;padding:8px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;cursor:pointer;
+  aspect-ratio:4/5;padding:8px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;cursor:pointer;
   box-shadow:var(--shadow);transition:transform .12s ease, background .12s ease, border-color .12s ease}
 .carta .e{font-size:30px;line-height:1}
 .carta .t{font-size:13px;line-height:1.25;font-weight:550}
-.carta.sit{aspect-ratio:auto;min-height:92px}
+.carta.sit{aspect-ratio:auto;min-height:82px}
 .carta.sit .e{font-size:24px}
 .carta[aria-pressed=true]{background:var(--acc-bg);border:2px solid var(--acc-line);transform:translateY(-3px);padding:7px 5px}
 .mazo.dos .carta{aspect-ratio:auto;min-height:110px}
@@ -123,6 +126,28 @@ label.check input{width:22px;height:22px;margin-top:1px;accent-color:var(--acc);
 .burbuja::before{content:"";position:absolute;top:-6px;left:50%;width:12px;height:12px;background:var(--acc-bg);transform:translateX(-50%) rotate(45deg);border-radius:2px}
 .nivel{font-size:26px;font-weight:750;letter-spacing:-.01em;color:var(--acc)}
 .btn.gold{background:var(--gem);color:#2A1F05}
+/* Inicio en una sola pantalla */
+.home{gap:10px;min-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px)}
+.home .gemabox{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 12px 12px;min-height:0}
+.home .avatar svg{height:clamp(80px,20dvh,170px);width:auto}
+.home .burbuja{margin:6px 4px 6px;font-size:14px}
+.home .nivel{font-size:24px;line-height:1.1}
+.quien{display:block;font-size:11px;font-weight:800;color:var(--gold);letter-spacing:.04em;margin-bottom:1px}
+.minis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:100%;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.mini{display:flex;flex-direction:column;align-items:center;font-size:22px;line-height:1.1}
+.mini small{font-size:11px;color:var(--muted);margin-top:3px}
+.reto{padding:12px 14px}
+.reto .rt{margin:3px 0 6px;font-size:15px;line-height:1.35}
+.reto .link{padding:6px 0;min-height:40px}
+.pill{appearance:none;border:0;border-radius:999px;background:var(--gem);color:#2A1F05;font:inherit;font-weight:700;font-size:14px;padding:9px 18px;min-height:40px;cursor:pointer}
+.pill.hecho{background:var(--card);color:var(--gold);border:1px solid var(--gold-line)}
+.barra{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,56px);gap:8px;align-items:stretch}
+.barra .btn{min-height:56px}
+.ico{position:relative;appearance:none;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--ink);font:inherit;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:20px;line-height:1;padding:4px 0}
+.ico small{font-size:10px;color:var(--muted)}
+.ico .badge{position:absolute;top:6px;right:7px;margin:0}
+@media (max-height:640px){.home .burbuja{font-size:13px;margin:4px}.minis{margin-top:6px;padding-top:6px}.mini{font-size:18px}}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);background:var(--ink);color:var(--bg);
   padding:10px 16px;border-radius:999px;font-size:14px;font-weight:600;z-index:9;max-width:90vw;text-align:center}
 a.btn,.lineas a{text-decoration:none}

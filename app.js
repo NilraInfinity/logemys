@@ -280,10 +280,12 @@
   function bloqueReto(reto, conBotones) {
     if (!reto) return '';
     const n = (reto.opciones || []).length;
-    return '<div class="panel gold"><div class="row between"><p class="small gold-t">💎 Reto de hoy</p>' +
-      (n > 1 && !reto.cumplido ? '<button class="link small gold-t" id="otro" style="min-height:32px;padding:0 4px">Otro (' + ((reto.opciones.indexOf(reto.id) + 1) || 1) + '/' + n + ')</button>' : '') + '</div>' +
-      '<p style="margin-top:4px">' + esc(textoReto(reto.id)) + '</p>' +
-      (conBotones ? '<button class="btn ' + (reto.cumplido ? 'sec' : 'gold') + '" id="reto" style="margin-top:10px;min-height:44px">' + (reto.cumplido ? '✓ Reto cumplido' : 'Lo hice') + '</button>' : '') + '</div>';
+    return '<div class="panel gold reto"><p class="small gold-t">💎 Reto de hoy</p>' +
+      '<p class="rt">' + esc(textoReto(reto.id)) + '</p>' +
+      '<div class="row between">' +
+        (n > 1 && !reto.cumplido ? '<button class="link small gold-t" id="otro">Otro reto (' + ((reto.opciones.indexOf(reto.id) + 1) || 1) + '/' + n + ')</button>' : '<span></span>') +
+        (conBotones ? '<button class="pill' + (reto.cumplido ? ' hecho' : '') + '" id="reto">' + (reto.cumplido ? '✓ Cumplido' : 'Lo hice') + '</button>' : '') +
+      '</div></div>';
   }
 
   /* ---------- niveles de gema y avatar ---------- */
@@ -332,18 +334,18 @@
     return '<svg viewBox="-80 -82 160 152" width="' + size + '" height="' + Math.round(size * 0.95) + '" role="img" aria-label="Tu gema ' + esc(st.nivel.nombre) + '">' +
       base + rumbo + '<g class="cuerpo"' + (st.animo === 'baja' ? ' opacity=".82"' : '') + '>' + gem(col) + ojos + boca + '</g>' + compania + brillos + zz + '</svg>';
   }
-  function bloqueAvatar(sem, reg, res) {
+  function bloqueAvatar(sem, reg, res, frase, dims) {
     const st = estadoAvatar(sem, reg), sig = siguienteNivel(st.M);
     const falta = sig ? Math.max(1, puntajeDeM(sig.min) - sem.puntaje) : 0;
     const d = C.dimensiones.find(x => x.id === st.frena);
+    const delta = res && res.anterior ? res.puntaje - res.anterior.puntaje : null;
     return '<div class="panel gemabox">' +
-      '<button class="avatar" id="avatar" aria-label="Tu gema">' + avatarSVG(st, 168) + '</button>' +
-      '<p class="burbuja" id="burbuja">' + esc(st.frase) + '</p>' +
-      '<p class="nivel">' + esc(st.nivel.nombre) + '</p>' +
-      '<p class="small muted">' + (sig ? 'Te faltan <b>' + falta + '</b> puntos para ' + esc(sig.nombre) : 'Nivel máximo: sigue así') + ' · Puntaje ' + sem.puntaje + '</p>' +
-      (d && sig ? '<p class="small" style="margin-top:6px">Lo que más te frena: <b>' + esc(d.emoji + ' ' + d.nombre) + '</b></p>' : '') +
-      (res && res.anterior ? '<p class="delta ' + (res.puntaje - res.anterior.puntaje >= 0 ? 'up' : 'down') + '" style="margin-top:4px">' + (res.puntaje - res.anterior.puntaje >= 0 ? '+' : '') + (res.puntaje - res.anterior.puntaje) + ' frente a la semana pasada</p>' : '') +
-      (res && res.sinE ? '<p class="tiny" style="margin-top:6px">Estabilidad se estima hasta que hagas la revisión semanal.</p>' : '') + '</div>';
+      '<button class="avatar" id="avatar" aria-label="Gemys, tu gema">' + avatarSVG(st, 168) + '</button>' +
+      '<p class="burbuja"><span class="quien">Gemys</span>' + esc(frase || st.frase) + '</p>' +
+      '<p class="nivel">' + esc(st.nivel.nombre) + (delta != null ? ' <span class="delta ' + (delta >= 0 ? 'up' : 'down') + '">' + (delta >= 0 ? '+' : '') + delta + '</span>' : '') + '</p>' +
+      '<p class="small muted">' + (sig ? 'Faltan <b>' + falta + '</b> para ' + esc(sig.nombre) : 'Nivel máximo') + ' · ' + sem.puntaje + ' pts' +
+        (d && sig ? ' · Frena: <b>' + esc(d.nombre) + '</b>' : '') + '</p>' +
+      (dims ? '<div class="minis">' + dims + '</div>' : '') + '</div>';
   }
 
   /* ---------- exportación ---------- */
@@ -492,28 +494,26 @@
     const pm = pats.length ? C.mensajes_patron[pats[0]] : null;
     const revPend = !ultimaRevision() || diffDays(ultimaRevision().fecha, f) >= 7 || (parse(f).getDay() === 0 && ultimaRevision().fecha !== f);
     const sinCopia = D.registros.length >= 3 && (!D.exportado || diffDays(D.exportado, f) >= 7);
-    const dims = C.dimensiones.map(d => '<div class="dim"><div class="f" aria-hidden="true">' + (sem ? cara(sem[d.id]) : '·') + '</div><div class="d">' + esc(d.emoji + ' ' + d.nombre) + '</div></div>').join('');
+    let frase = null;
+    if (ra.rota) frase = 'Nuestra racha se reinició, pero tu progreso sigue intacto. Hoy empezamos una nueva.';
+    else if (pm) frase = pm.titulo + '. ' + pm.texto.replace(/^Reto:\s*/, '').replace(/^./, c => c.toUpperCase());
+    else if (sinCopia && reg) frase = 'Hagamos una copia de tus datos: toca 💾 abajo.';
+    const dims = C.dimensiones.map(d => '<span class="mini"><span aria-hidden="true">' + (sem ? cara(sem[d.id]) : '·') + '</span><small>' + esc(d.nombre) + '</small></span>').join('');
+    const icono = (id, emo, txt, punto) => '<button class="ico" id="' + id + '" aria-label="' + txt + '"><span aria-hidden="true">' + emo + '</span><small>' + txt + '</small>' + (punto ? '<i class="badge"></i>' : '') + '</button>';
     render(
-      '<div class="top">' + brand() + '<span class="chip gold" title="Racha y escudos">🔥 ' + ra.dias + ' · 🛡️ ' + D.racha.escudos + (D.racha.pausa ? ' · ⏸️' : '') + '</span></div>' +
-      '<h2>Hola, ' + esc(D.perfil.apodo) + '</h2>' +
-      (ra.rota ? '<div class="panel warn small">Tu racha se reinició, tu progreso sigue intacto. Hoy empieza una nueva.</div>' : '') +
-      (sem ? bloqueAvatar(sem, reg, res)
+      '<div class="top"><span class="brand"><i aria-hidden="true"></i>Hola, ' + esc(D.perfil.apodo) + '</span>' +
+        '<span class="chip gold" title="Racha y escudos">🔥 ' + ra.dias + ' · 🛡️ ' + D.racha.escudos + (D.racha.pausa ? ' · ⏸️' : '') + '</span></div>' +
+      (sem ? bloqueAvatar(sem, reg, res, frase, dims)
            : '<div class="panel gemabox"><div class="avatar">' + avatarSVG({ nivel: C.niveles[0], animo: 'bien', brillos: 0, base: 'normal' }, 168) + '</div>' +
-             '<p class="burbuja">¡Hola! Soy tu gema. Registra tu primer día y te muestro en qué nivel empezamos.</p></div>') +
-      '<div class="dims">' + dims + '</div>' +
+             '<p class="burbuja"><span class="quien">Gemys</span>¡Hola! Soy Gemys, tu gema. Registra tu primer día y te muestro en qué nivel empezamos.</p></div>') +
       bloqueReto(reto, true) +
-      (pm ? '<div class="panel"><p class="small" style="font-weight:650">' + esc(pm.titulo) + '</p><p class="small muted" style="margin-top:4px">' + esc(pm.texto) + '</p></div>' : '') +
-      (sinCopia ? '<button class="panel warn small" id="copia" style="text-align:left;font:inherit;color:inherit;cursor:pointer">💾 Haz una copia de tus datos: ' + (D.exportado ? 'hace ' + diffDays(D.exportado, f) + ' días' : 'aún no') + ' exportas.</button>' : '') +
-      '<div class="spacer"></div>' +
-      '<button class="btn' + (reg ? ' sec' : '') + '" id="reg">' + (reg ? '✓ Hoy registrado · Editar' : 'Registrar hoy') + '</button>' +
-      '<div class="menu">' +
-        '<button class="btn ghost" id="rev"><span>🗓️</span><span>Revisión' + (revPend ? '<i class="badge" aria-label="pendiente"></i>' : '') + '</span></button>' +
-        '<button class="btn ghost" id="dat"><span>💾</span><span>Mis datos</span></button>' +
-        '<button class="btn ghost" id="ayu"><span>🛟</span><span>Ayuda</span></button></div>');
+      '<div class="barra">' +
+        '<button class="btn' + (reg ? ' sec' : '') + '" id="reg">' + (reg ? '✓ Editar hoy' : 'Registrar hoy') + '</button>' +
+        icono('rev', '🗓️', 'Revisión', revPend) + icono('dat', '💾', 'Datos', sinCopia) + icono('ayu', '🛟', 'Ayuda', false) + '</div>');
+    app.firstElementChild.classList.add('home');
     on('#reg', 'click', () => registro(reg));
     on('#rev', 'click', () => revision());
     on('#dat', 'click', datos);
-    on('#copia', 'click', datos);
     on('#ayu', 'click', () => ayuda(inicio));
     on('#reto', 'click', () => { reto.cumplido = !reto.cumplido; save(); if (reto.cumplido) toast('💎 ¡Reto cumplido!'); inicio(); });
     on('#otro', 'click', () => { cambiarReto(reto); inicio(); });
