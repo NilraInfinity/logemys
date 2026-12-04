@@ -1,5 +1,5 @@
 {
-  "version": "1.5.1",
+  "version": "1.5.2",
   "parametros": {
     "umbral_patron": 3,
     "patrimonio": 500,
@@ -1489,7 +1489,7 @@
         },
         {
           "id": "perfil",
-          "texto": "Visita tu perfil (toca tu nombre)"
+          "texto": "Visita tu perfil (círculo de arriba a la derecha)"
         },
         {
           "id": "resumen",
@@ -2723,7 +2723,8 @@
       "emoji": "😴",
       "tags": [
         "descanso"
-      ]
+      ],
+      "dimension": "S"
     },
     {
       "id": "energia",
@@ -2731,7 +2732,8 @@
       "emoji": "🏃",
       "tags": [
         "movimiento"
-      ]
+      ],
+      "dimension": "S"
     },
     {
       "id": "nutricion",
@@ -2740,7 +2742,8 @@
       "tags": [
         "comida",
         "consulta"
-      ]
+      ],
+      "dimension": "S"
     },
     {
       "id": "calma",
@@ -2748,7 +2751,8 @@
       "emoji": "🌿",
       "tags": [
         "pausa"
-      ]
+      ],
+      "dimension": "S"
     },
     {
       "id": "vinculos",
@@ -2757,7 +2761,8 @@
       "tags": [
         "contacto",
         "ayuda"
-      ]
+      ],
+      "dimension": "V"
     },
     {
       "id": "finanzas",
@@ -2765,7 +2770,8 @@
       "emoji": "🧾",
       "tags": [
         "ahorro"
-      ]
+      ],
+      "dimension": "E"
     },
     {
       "id": "enfoque",
@@ -2774,7 +2780,8 @@
       "tags": [
         "meta",
         "orden"
-      ]
+      ],
+      "dimension": "P"
     },
     {
       "id": "aprendizaje",
@@ -2782,7 +2789,8 @@
       "emoji": "📖",
       "tags": [
         "aprender"
-      ]
+      ],
+      "dimension": "P"
     },
     {
       "id": "desconexion",
@@ -2790,7 +2798,8 @@
       "emoji": "📵",
       "tags": [
         "pantalla"
-      ]
+      ],
+      "dimension": "S"
     }
   ],
   "perfil": {
@@ -2889,6 +2898,44 @@
       },
       "bono_xp": 5,
       "bono_eleccion": 3
+    }
+  ],
+  "rutinas": [
+    {
+      "id": "RUT-DES",
+      "franja": "manana",
+      "texto": "¿Ya desayunaste?",
+      "emoji": "🍳",
+      "tag": "comida",
+      "xp": 2,
+      "confirmar": "Desayuné"
+    },
+    {
+      "id": "RUT-ALM",
+      "franja": "mediodia",
+      "texto": "¿Ya almorzaste?",
+      "emoji": "🍽️",
+      "tag": "comida",
+      "xp": 2,
+      "confirmar": "Almorcé"
+    },
+    {
+      "id": "RUT-PAU",
+      "franja": "tarde",
+      "texto": "¿Tomaste agua y una pausa esta tarde?",
+      "emoji": "💧",
+      "tag": "pausa",
+      "xp": 2,
+      "confirmar": "Tomé agua y una pausa en la tarde"
+    },
+    {
+      "id": "RUT-CEN",
+      "franja": "noche",
+      "texto": "¿Ya cenaste?",
+      "emoji": "🌙",
+      "tag": "comida",
+      "xp": 2,
+      "confirmar": "Cené"
     }
   ]
 }

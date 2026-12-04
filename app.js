@@ -36,10 +36,11 @@
   function nuevo() {
     return { version: 1, perfil: null, registros: [], revisiones: [], semanas: [],
       racha: { dias: 0, escudos: 0, ultimo: null, pausa: false, protegidos: [], hitos7: 0 }, retos: [], exportado: null,
-      checkins: [], checkin_omitido: [], misiones: [], principales: [], libres: [], gemas: { fragmentos: 0, adornos: [], equipado: null }, visto: {}, datos_personales: null, descubiertas: [], rutas: {} };
+      checkins: [], checkin_omitido: [], misiones: [], principales: [], libres: [], gemas: { fragmentos: 0, adornos: [], equipado: null }, visto: {}, datos_personales: null, descubiertas: [], rutas: {}, rutinas: [] };
   }
   // Completa campos de versiones anteriores sin perder datos.
-  function migrar(x) { const b = nuevo(); Object.keys(b).forEach(k => { if (x[k] === undefined) x[k] = b[k]; }); x.gemas = Object.assign(b.gemas, x.gemas); x.racha = Object.assign(b.racha, x.racha); return x; }
+  function migrar(x) { const b = nuevo(); Object.keys(b).forEach(k => { if (x[k] === undefined) x[k] = b[k]; });
+    (x.principales || []).forEach(m => { if (m.id === 'MP-INI' && m.meta !== 7) { m.meta = 7; if (m.completada) { m.premio_dado = true; m.completada = false; } } }); x.gemas = Object.assign(b.gemas, x.gemas); x.racha = Object.assign(b.racha, x.racha); return x; }
   function load() { try { const r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(D)); return true; }
@@ -285,7 +286,7 @@
     const f = hoy(), act = idxFranja(franjaActual().id), chk = checkinDe(f);
     let cambio = false;
     C.franjas.forEach((fr, i) => {
-      if (i > act) return;
+      if (i !== act) return;
       let m = D.misiones.find(x => x.fecha === f && x.franja === fr.id);
       if (m && !m.hecha && chk && !m.con_checkin && fr.id === 'manana') { D.misiones.splice(D.misiones.indexOf(m), 1); m = null; }
       if (m) return;
@@ -296,13 +297,24 @@
     });
     if (cambio) save();
   }
-  // Pendientes más recientes primero (máx. 2); las hechas se resumen en una línea.
+  // Misiones dinámicas: solo se ve la de la franja actual; las anteriores sin marcar vencen y quedan registradas.
   function misionesVisibles() {
-    const f = hoy(), todas = D.misiones.filter(x => x.fecha === f).sort((a, b) => idxFranja(a.franja) - idxFranja(b.franja));
-    const pend = todas.filter(x => !x.hecha), hechas = todas.filter(x => x.hecha);
-    const vis = pend.length ? pend.slice(-PM().max_visibles) : hechas.slice(-1);
-    return { vis, hechas: hechas.filter(x => !vis.includes(x)).length };
+    const f = hoy(), fr = franjaActual().id, todas = D.misiones.filter(x => x.fecha === f);
+    const vis = todas.filter(x => x.franja === fr);
+    return { vis, hechas: todas.filter(x => x.hecha && x.franja !== fr).length + D.rutinas.filter(r => r.fecha === f && r.hecha && r.franja !== fr).length };
   }
+  const vencida = x => !x.hecha && (x.fecha < hoy() || idxFranja(x.franja) < idxFranja(franjaActual().id));
+  const rutinaDef = id => (C.rutinas || []).find(r => r.id === id) || {};
+  function asegurarRutina() {
+    const f = hoy(), fr = franjaActual().id, def = (C.rutinas || []).find(r => r.franja === fr);
+    if (!def) return null;
+    let r = D.rutinas.find(x => x.fecha === f && x.id === def.id);
+    if (!r) { r = { fecha: f, franja: fr, id: def.id, hecha: false }; D.rutinas.push(r); save(); }
+    return r;
+  }
+  // Pendientes del día para el sondeo final: misiones y rutinas sin marcar (incluidas las vencidas).
+  const pendientesHoy = () => D.misiones.filter(m => m.fecha === hoy() && !m.hecha).map(m => ({ tipo: 'm', ref: m, emoji: misionPorId(m.id).emoji, texto: conDestino(misionPorId(m.id).texto) }))
+    .concat(D.rutinas.filter(r => r.fecha === hoy() && !r.hecha).map(r => ({ tipo: 'r', ref: r, emoji: rutinaDef(r.id).emoji, texto: rutinaDef(r.id).confirmar || rutinaDef(r.id).texto })));
   const horaTxt = h => h === 12 ? '12 m.' : h > 12 ? (h - 12) + ' p. m.' : h + ' a. m.';
   function marcarMision(m) {
     const g = D.gemas, P = PM();
@@ -372,6 +384,7 @@
     const mp = D.principales.find(x => x.semana === isoWeek(hoy()));
     if (!mp || mp.completada || progresoPrincipal(mp) < mp.meta) return null;
     mp.completada = hoy();
+    if (mp.premio_dado) { save(); toast('💎 ¡Misión cumplida!'); return mp; }
     D.gemas.fragmentos += PM().fragmentos_por_principal;
     const ad = C.adornos.find(a => !D.gemas.adornos.includes(a.id));
     if (ad) { D.gemas.adornos.push(ad.id); if (!D.gemas.equipado) D.gemas.equipado = ad.id; mp.premio = ad.id; }
@@ -411,7 +424,7 @@
     const X = C.progreso.xp;
     return D.registros.length * X.registro + D.checkins.length * X.checkin + D.misiones.filter(m => m.hecha).reduce((a, m) => a + xpMision(misionPorId(m.id)), 0) +
       D.libres.filter(l => l.premiada).length * X.libre + D.principales.filter(m => m.completada).length * X.principal +
-      D.revisiones.length * X.revision + (D.racha.hitos7 || 0) * X.racha7;
+      D.revisiones.length * X.revision + (D.racha.hitos7 || 0) * X.racha7 + D.rutinas.filter(r => r.hecha).reduce((a, r) => a + (rutinaDef(r.id).xp || 0), 0);
   }
   const umbralNivel = n => C.progreso.base_nivel / 2 * n * (n - 1);      // XP para llegar al nivel n (1→0, 2→50, 3→150…)
   function nivelXP(xp) {
@@ -424,6 +437,7 @@
     const H = C.progreso.habilidad, tags = [];
     D.misiones.filter(m => m.hecha && !m.por_libre).forEach(m => tags.push(misionPorId(m.id).tag));
     D.libres.forEach(l => l.tags.forEach(t => tags.push(t)));
+    D.rutinas.filter(r => r.hecha).forEach(r => tags.push(rutinaDef(r.id).tag));
     return C.habilidades.map(h => {
       const xp = tags.filter(t => h.tags.includes(t)).length * H.xp_por_mision;
       let n = 1; while (n < H.max && xp >= H.base / 2 * (n + 1) * n) n++;
@@ -446,41 +460,51 @@
 
   /* ---------- bloques de interfaz de misiones ---------- */
   function bloqueMisiones() {
-    const f = hoy(), fr = franjaActual(), mp = asegurarPrincipal();
+    const f = hoy(), mp = asegurarPrincipal();
     asegurarMisiones();
+    const rut = asegurarRutina();
     const prog = Math.min(progresoPrincipal(mp), mp.meta), pct = Math.round(100 * prog / mp.meta);
     const chk = checkinDe(f), pedirChk = !chk && horaActual() >= 5 && horaActual() < C.checkin.hasta && !D.checkin_omitido.includes(f);
-    let html = '<div class="panel misiones">' +
-      '<button class="mp" id="mp"><span class="row between"><span class="small gold-t">💎 Misión de la semana</span><span class="tiny">' + (mp.completada ? '✓ Cumplida' : prog + '/' + mp.meta) + '</span></span>' +
+    let html = '<button class="panel mpcard" id="mp"><span class="row between"><span class="small gold-t">💎 Misión de la semana</span><span class="tiny">' + (mp.completada ? '✓ Cumplida' : prog + '/' + mp.meta) + '</span></span>' +
       '<b>' + esc(principalDef(mp).titulo) + '</b><span class="barra-p"><i style="width:' + pct + '%"></i></span>' +
       '<small>' + esc(principalDef(mp).meta.tipo === 'tutorial' && !mp.completada ? 'Siguiente: ' + ((pasosTutorial().find(p => !p.hecho) || {}).texto || '') : textoPrincipal(mp)) + '</small></button>';
     if (pedirChk) {
-      html += '<div class="chk"><p class="small"><b>' + esc(C.checkin.titulo) + '</b> <span class="tiny">· opcional</span></p><div class="chk-ops">' +
+      html += '<div class="panel chk"><p class="small"><b>' + esc(C.checkin.titulo) + '</b> <span class="tiny">· opcional</span></p><div class="chk-ops">' +
         C.checkin.opciones.map(o => '<button class="pill sm2" data-chk="' + o.estado + '">' + o.emoji + ' ' + esc(o.texto) + '</button>').join('') +
         '</div><button class="link tiny" id="chkno">Omitir</button></div>';
     } else {
-      const mv = misionesVisibles(), vis = mv.vis;
-      html += '<div class="secs">' + (vis.length ? vis.map(m => {
-        const d = misionPorId(m.id), frn = C.franjas.find(x => x.id === m.franja);
-        const puede = !m.hecha && (m.opciones || []).length > 1;
-        return '<div class="sec' + (m.hecha ? ' ok' : '') + '"><span class="e" aria-hidden="true">' + esc(d.emoji || '💠') + '</span>' +
-          '<span class="t">' + esc(conDestino(d.texto)) + '<small>' + esc(frn ? frn.nombre : '') + ' · <b class="xp">+' + xpMision(d) + ' XP</b>' + (d.ruta ? ' ' + esc(rutaDef(d.ruta).emoji) : '') + ' · +' + PM().fragmentos_por_mision + ' 💠' + (habilidadDeTag(d.tag) ? ' <span title="' + esc(habilidadDeTag(d.tag).nombre) + '">' + habilidadDeTag(d.tag).emoji + '↑</span>' : '') +
+      const mv = misionesVisibles();
+      mv.vis.forEach(m => {
+        const d = misionPorId(m.id), puede = !m.hecha && (m.opciones || []).length > 1;
+        html += '<div class="panel sec-card' + (m.hecha ? ' ok' : '') + '"><div class="sec"><span class="e" aria-hidden="true">' + esc(d.emoji || '💠') + '</span>' +
+          '<span class="t">' + esc(conDestino(d.texto)) + '<small><b class="xp">+' + xpMision(d) + ' XP</b>' + (d.ruta ? ' ' + esc(rutaDef(d.ruta).emoji) : '') + ' · +' + PM().fragmentos_por_mision + ' 💠' +
+          (habilidadDeTag(d.tag) ? ' <span title="' + esc(habilidadDeTag(d.tag).nombre) + '">' + habilidadDeTag(d.tag).emoji + '↑</span>' : '') +
           (puede ? ' · <button class="link-in" data-swap="' + m.franja + '">Otra</button>' : '') + '</small></span>' +
-          '<button class="pill sm' + (m.hecha ? ' hecho' : '') + '" data-m="' + m.franja + '">' + (m.hecha ? '✓' : 'Hecha') + '</button></div>';
-      }).join('') : '<p class="tiny">Registra tu primer día para recibir misiones.</p>');
+          '<button class="pill sm' + (m.hecha ? ' hecho' : '') + '" data-m="' + m.franja + '">' + (m.hecha ? '✓' : 'Hecha') + '</button></div></div>';
+      });
+      if (rut) {
+        const rd = rutinaDef(rut.id);
+        html += '<div class="panel sec-card rut' + (rut.hecha ? ' ok' : '') + '"><div class="sec"><span class="e" aria-hidden="true">' + esc(rd.emoji) + '</span>' +
+          '<span class="t">' + esc(rd.texto) + '<small><b class="xp">+' + rd.xp + ' XP</b> · rutina</small></span>' +
+          '<button class="pill sm' + (rut.hecha ? ' hecho' : '') + '" data-rut="' + rut.id + '">' + (rut.hecha ? '✓' : 'Sí') + '</button></div></div>';
+      }
+      if (!mv.vis.length && !rut) html += '<p class="tiny">Registra tu primer día para recibir misiones.</p>';
       const extras = D.libres.filter(l => l.fecha === f).length;
       html += '<div class="row between prox"><span class="tiny">' + (mv.hechas ? '✓ ' + mv.hechas + (mv.hechas === 1 ? ' hecha' : ' hechas') + ' hoy' : '') +
         (extras ? (mv.hechas ? ' · ' : '') + '⭐ ' + extras + (extras === 1 ? ' extra' : ' extras') : '') + '</span>' +
         '<button class="link-in" id="extra">＋ Hice algo extra</button></div>';
-      html += '</div>';
     }
-    return html + '</div>';
+    return '<div class="misiones-col">' + html + '</div>';
   }
   function enlazarMisiones(rehacer) {
     const f = hoy();
     app.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => {
       const m = D.misiones.find(x => x.fecha === f && x.franja === b.dataset.m); if (!m) return;
       marcarMision(m); if (m.hecha) { const h = habilidadDeTag(misionPorId(m.id).tag); toast('+' + xpMision(misionPorId(m.id)) + ' XP · +' + PM().fragmentos_por_mision + ' 💠' + (h ? ' · ' + h.nombre : '')); } rehacer(); revisarNivel();
+    }));
+    app.querySelectorAll('[data-rut]').forEach(b => b.addEventListener('click', () => {
+      const r = D.rutinas.find(x => x.fecha === f && x.id === b.dataset.rut); if (!r) return;
+      r.hecha = !r.hecha; save(); if (r.hecha) toast('+' + rutinaDef(r.id).xp + ' XP'); rehacer(); revisarNivel();
     }));
     app.querySelectorAll('[data-swap]').forEach(b => b.addEventListener('click', () => {
       const m = D.misiones.find(x => x.fecha === f && x.franja === b.dataset.swap); if (m) { cambiarMision(m); rehacer(); }
@@ -545,7 +569,7 @@
     else if (st.animo === 'feliz') { ojos = '<path d="M-18 -1 q5 -7 10 0 M8 -1 q5 -7 10 0" stroke="' + ink + '" stroke-width="3.2" fill="none" stroke-linecap="round"/>'; boca = '<path d="M-11 9 Q0 22 11 9" stroke="' + ink + '" stroke-width="3.2" fill="none" stroke-linecap="round"/>'; }
     else if (st.animo === 'bien') { ojos = '<circle cx="-12" cy="-3" r="4" fill="' + ink + '"/><circle cx="12" cy="-3" r="4" fill="' + ink + '"/>'; boca = '<path d="M-9 10 Q0 18 9 10" stroke="' + ink + '" stroke-width="3.2" fill="none" stroke-linecap="round"/>'; }
     else if (st.animo === 'tranquila') { ojos = '<circle cx="-12" cy="-3" r="4" fill="' + ink + '"/><circle cx="12" cy="-3" r="4" fill="' + ink + '"/>'; boca = '<path d="M-8 12 Q0 15 8 12" stroke="' + ink + '" stroke-width="3.2" fill="none" stroke-linecap="round"/>'; }
-    else { ojos = '<circle cx="-12" cy="-2" r="3.5" fill="' + ink + '"/><circle cx="12" cy="-2" r="3.5" fill="' + ink + '"/><path d="M-18 -10 l7 2 M18 -10 l-7 2" stroke="' + ink + '" stroke-width="2.5" stroke-linecap="round"/>'; boca = '<path d="M-7 14 Q0 10 7 14" stroke="' + ink + '" stroke-width="3.2" fill="none" stroke-linecap="round"/>'; }
+    else { ojos = '<circle cx="-12" cy="-2" r="3.5" fill="' + ink + '"/><circle cx="12" cy="-2" r="3.5" fill="' + ink + '"/><path d="M-18 -8 l7 -3 M18 -8 l-7 -3" stroke="' + ink + '" stroke-width="2.5" stroke-linecap="round"/>'; boca = '<path d="M-7 14 Q0 10 7 14" stroke="' + ink + '" stroke-width="3.2" fill="none" stroke-linecap="round"/>'; }
     const estrella = (x, y, r) => '<path d="M' + x + ' ' + (y - r) + ' Q' + x + ' ' + y + ' ' + (x + r) + ' ' + y + ' Q' + x + ' ' + y + ' ' + x + ' ' + (y + r) + ' Q' + x + ' ' + y + ' ' + (x - r) + ' ' + y + ' Q' + x + ' ' + y + ' ' + x + ' ' + (y - r) + 'Z" fill="#E3C276"/>';
     const pos = [[-56, -44, 7], [54, -52, 6], [62, -18, 5], [-62, -8, 5]];
     const brillos = pos.slice(0, st.brillos).map(p => estrella(p[0], p[1], p[2])).join('');
@@ -598,7 +622,8 @@
     }));
     D.retos.forEach(t => filas.push([p.id_probador, p.apodo, C.version, t.fecha, '', '', '', '', 'RETO', t.id, 'T', t.cumplido ? 1 : 0, 'v1.1']));
     D.checkins.forEach(c => filas.push([p.id_probador, p.apodo, C.version, c.fecha, c.hora || '', '', '', 'S', 'CHECKIN', c.carta, 'C', '', c.estado]));
-    D.misiones.forEach(m => filas.push([p.id_probador, p.apodo, C.version, m.fecha, '', '', '', misionPorId(m.id).dimension || '', 'MISION', m.id, 'M', m.hecha ? 1 : 0, m.franja + (m.cambios ? ' · cambios ' + m.cambios : '')]));
+    D.misiones.forEach(m => filas.push([p.id_probador, p.apodo, C.version, m.fecha, '', '', '', misionPorId(m.id).dimension || '', 'MISION', m.id, 'M', m.hecha ? 1 : 0, m.franja + (m.cambios ? ' · cambios ' + m.cambios : '') + (m.por_sondeo ? ' · sondeo' : '') + (vencida(m) ? ' · vencida' : '')]));
+    D.rutinas.forEach(r => filas.push([p.id_probador, p.apodo, C.version, r.fecha, '', '', '', 'S', 'RUTINA', r.id, 'RT', r.hecha ? 1 : 0, r.franja + (r.por_sondeo ? ' · sondeo' : '') + (vencida(r) ? ' · vencida' : '')]));
     D.libres.forEach(l => filas.push([p.id_probador, p.apodo, C.version, l.fecha, l.hora, '', '', '', 'LIBRE', l.cats.join('+'), 'L', l.premiada ? 1 : 0, (l.cumplio ? 'cumplió ' + l.cumplio + ' · ' : '') + l.nota]));
     D.principales.forEach(m => filas.push([p.id_probador, p.apodo, C.version, m.inicio, '', '', '', principalDef(m).dimension || '', 'PRINCIPAL', m.id, 'MP', m.completada ? 1 : 0, m.semana + ' · ' + Math.min(progresoPrincipal(m), m.meta) + '/' + m.meta]));
     return csv(filas);
@@ -740,9 +765,10 @@
     else if (sinCopia && reg) frase = 'Hagamos una copia de tus datos fuera del celular: toca 📦 abajo.';
     const icono = (id, emo, txt, punto) => '<button class="ico" id="' + id + '" aria-label="' + txt + '"><span aria-hidden="true">' + emo + '</span><small>' + txt + '</small>' + (punto ? '<i class="badge"></i>' : '') + '</button>';
     render(
-      '<div class="top"><button class="brand brandbtn" id="perfil" aria-label="Tu perfil"><i aria-hidden="true"></i>Hola, ' + esc(D.perfil.apodo) + ' ›</button>' +
+      '<div class="top"><span class="brand"><i aria-hidden="true"></i>Hola, ' + esc(D.perfil.apodo) + '</span>' +
         '<span class="row" style="gap:6px"><button class="chip gold" id="racha" aria-label="Racha: ' + ra.dias + ' días">🔥 ' + ra.dias + (D.racha.pausa ? ' ⏸️' : '') + '</button>' +
-        '<button class="chip gold" id="gemas" aria-label="Fragmentos: ' + D.gemas.fragmentos + '">💠 ' + D.gemas.fragmentos + '</button></span></div>' +
+        '<button class="chip gold" id="gemas" aria-label="Fragmentos: ' + D.gemas.fragmentos + '">💠 ' + D.gemas.fragmentos + '</button>' +
+        '<button class="yo" id="perfil" aria-label="Tu perfil">' + esc((D.perfil.apodo || '?').trim().charAt(0).toUpperCase()) + '</button></span></div>' +
       (sem ? bloqueAvatar(sem, reg, res, frase)
            : '<div class="panel gemabox"><button class="avatar" id="avatar" aria-label="Gemys">' + avatarSVG({ nivel: C.niveles[0], animo: 'bien', brillos: 0, base: 'normal', adorno: D.gemas.equipado }, 168) + '</button>' +
              '<p class="burbuja"><span class="quien">Gemys</span>¡Hola! Soy Gemys, tu gema. Registra tu primer día y te muestro en qué nivel empezamos.</p>' + botonNivel() + '</div>') +
@@ -797,7 +823,7 @@
   }
 
   /* ---------- pantalla 12: perfil ---------- */
-  let tabPerfil = 'tu', subDatos = 'info';
+  let tabPerfil = 'tu', subDatos = 'info', dimSel = null;
   function perfil(tab) {
     if (tab) tabPerfil = tab;
     if (!D.visto.perfil) { D.visto.perfil = hoy(); save(); revisarPrincipal(); }
@@ -812,7 +838,7 @@
     const logrados = C.progreso.desbloqueos.filter(d => d.activo && nv.n >= d.nivel);
     const rutas = [['explorar', '🧭 Explorar'], ['arrancar', '🚩 Arrancar'], ['sostener', '🛤️ Sostener']];
     const secciones = {
-      tu: () => bloqueDimensiones(sem) + (sem ? '' : '<div class="vacio">Registra tu primer día para ver tus dimensiones.</div>'),
+      tu: () => sem ? (dimSel ? bloqueDimension(sem, dimSel, habs) : bloqueDimensiones(sem)) : '<div class="vacio">Registra tu primer día para ver tus dimensiones.</div>',
       datos: () =>
         '<div class="seg"><button class="' + (subDatos === 'info' ? 'on' : '') + '" data-sub="info">Información</button><button class="' + (subDatos === 'salud' ? 'on' : '') + '" data-sub="salud">Datos de salud</button></div>' +
         (subDatos === 'salud' ? bloqueDatosPersonales(dp) + bloqueRutas() :
@@ -823,13 +849,9 @@
           '<label class="small">Número de tu persona SOS (opcional)<input type="tel" id="sostel" inputmode="tel" value="' + esc(p.sos_tel || '') + '"></label>' +
           '<p class="tiny">Tu código de probador no cambia aunque cambies tu nombre.</p>' +
           '<button class="btn" id="guardar" style="min-height:46px">Guardar cambios</button></div>'),
-      habilidades: () =>
-        '<p class="lab">Habilidades</p><div class="panel"><div class="habs">' + habs.map(h =>
-          '<div class="hab"><span class="e">' + h.emoji + '</span><span class="grow"><span class="row between"><b class="small">' + esc(h.nombre) + '</b><span class="tiny">Nv ' + h.n + '</span></span><span class="barra-p"><i style="width:' + h.pct + '%"></i></span></span></div>').join('') +
-          '</div><p class="tiny" style="margin-top:8px">Suben con las misiones del día y las misiones extra de cada tipo.</p></div>' +
-        '<p class="lab">Mejoras</p><div class="panel">' + logrados.map(d => '<p class="small" style="margin:3px 0">✅ ' + esc(d.nombre) + '</p>').join('') +
-          (D.gemas.adornos.length ? '<p class="small" style="margin-top:6px">✨ Adornos: ' + esc(D.gemas.adornos.map(id => (C.adornos.find(a => a.id === id) || {}).nombre).join(', ')) + '</p>' : '') + '</div>',
       coleccion: () =>
+        '<p class="lab">Mejoras</p><div class="stack" style="gap:8px">' + logrados.map(d => '<div class="panel item">✅ ' + esc(d.nombre) + '</div>').join('') +
+          (D.gemas.adornos.length ? '<div class="panel item">✨ Adornos: ' + esc(D.gemas.adornos.map(id => (C.adornos.find(a => a.id === id) || {}).nombre).join(', ')) + '</div>' : '') + '</div>' +
         '<p class="lab">Colección de gemas</p><div class="panel"><div class="coleccion">' +
           C.niveles.map(n => '<span><i style="background:' + n.color + '"></i>' + esc(n.nombre) + '</span>').join('') +
           (C.gemas_especiales || []).map(g => { const ok = D.descubiertas.some(d => d.id === g.id); return '<span' + (ok ? '' : ' class="oculta"') + '><i style="background:' + (ok ? g.color : 'var(--line2)') + '"></i>' + (ok ? esc(g.nombre) : '???') + '</span>'; }).join('') +
@@ -837,12 +859,14 @@
         '<p class="lab">Conocimientos</p><div class="panel"><p class="small">📖 Días en que aprendiste algo: <b>' + aprendiDias + '</b></p>' +
           (notas.length ? notas.map(l => '<p class="small muted" style="margin-top:4px">· ' + esc(l.nota) + ' <span class="tiny">(' + esc(fechaLarga(l.fecha)) + ')</span></p>').join('') : '<p class="tiny" style="margin-top:4px">Usa «Hice algo extra → Aprendí algo» con una nota para guardar lo que aprendes.</p>') + '</div>',
       vinculos: () =>
-        '<p class="lab">Relaciones y vínculos</p><div class="panel">' +
-          '<p class="small">🛟 Persona SOS: <b>' + (p.sos ? 'Sí' : 'Aún no') + '</b> · 🏡 Familia o similar: <b>' + (p.familiar ? 'Sí' : 'Aún no') + '</b></p>' +
-          pv.cartas.map(id => '<p class="small" style="margin-top:6px">' + esc(IDX[id].card.emoji + ' ' + IDX[id].card.texto) + ': ' + icoEstado[estadoCarta(id)] + '</p>').join('') +
-          '<p class="tiny" style="margin-top:8px">Esta semana, según tus cartas. No tener pareja no resta.</p></div>'
+        '<p class="lab">Tu red</p><div class="grid2">' +
+          '<div class="panel vcard"><span class="e">🛟</span><b>Persona SOS</b><small>' + (p.sos ? 'Sí' : 'Aún no') + '</small></div>' +
+          '<div class="panel vcard"><span class="e">🏡</span><b>Familia o similar</b><small>' + (p.familiar ? 'Sí' : 'Aún no') + '</small></div></div>' +
+        '<p class="lab">Esta semana</p><div class="grid2">' +
+          pv.cartas.map(id => { const e = estadoCarta(id); return '<div class="panel vcard v-' + e + '"><span class="e">' + IDX[id].card.emoji + '</span><b>' + esc(IDX[id].card.texto) + '</b><small>' + icoEstado[e] + '</small></div>'; }).join('') + '</div>' +
+        '<p class="tiny">Según tus cartas de los últimos 7 días. No tener pareja no resta.</p>'
     };
-    const tabs = [['tu', '👤', 'Tú'], ['datos', '✏️', 'Datos'], ['habilidades', '⭐', 'Habilidades'], ['coleccion', '💎', 'Colección'], ['vinculos', '🤝', 'Vínculos']];
+    const tabs = [['tu', '🧭', 'Dimensiones'], ['datos', '✏️', 'Datos'], ['coleccion', '💎', 'Colección'], ['vinculos', '🤝', 'Vínculos']];
     if (!secciones[tabPerfil]) tabPerfil = 'tu';
     render(
       '<div class="top"><button class="back" id="back" aria-label="Volver">←</button>' + brand() + '<span class="chip gold">Nivel ' + nv.n + '</span></div>' +
@@ -850,9 +874,11 @@
       '<div class="perfil-cuerpo">' + secciones[tabPerfil]() + '</div>' +
       '<nav class="tabs" aria-label="Secciones del perfil">' + tabs.map(t => '<button class="tab' + (t[0] === tabPerfil ? ' on' : '') + '" data-tab="' + t[0] + '" aria-current="' + (t[0] === tabPerfil) + '"><span aria-hidden="true">' + t[1] + '</span><small>' + t[2] + '</small></button>').join('') + '</nav>');
     app.firstElementChild.classList.add('con-tabs');
-    on('[data-tab]', 'click', e => perfil(e.currentTarget.dataset.tab));
+    on('[data-tab]', 'click', e => { dimSel = null; perfil(e.currentTarget.dataset.tab); });
+    on('[data-dim]', 'click', e => { dimSel = e.currentTarget.dataset.dim; perfil('tu'); });
+    on('#dimback', 'click', () => { dimSel = null; perfil('tu'); });
     on('[data-sub]', 'click', e => { subDatos = e.currentTarget.dataset.sub; perfil(); });
-    on('#back', 'click', () => { tabPerfil = 'tu'; inicio(); });
+    on('#back', 'click', () => { tabPerfil = 'tu'; dimSel = null; inicio(); });
     on('[data-ruta]', 'click', e => { app.querySelectorAll('[data-ruta]').forEach(b => b.classList.toggle('sel', b === e.currentTarget)); });
     on('#guardar', 'click', () => {
       const ap = document.getElementById('apodo').value.trim();
@@ -926,15 +952,27 @@
     }
     return html;
   }
+  const DESC_DIM = { S: 'Sueño, alimentación, actividad y calma', V: 'Familia, afectos, amistades y comunidad', E: 'Finanzas: gastos, deudas, ahorro e ingreso', P: 'Tu meta, avances, aprendizaje y disfrute' };
   function bloqueDimensiones(sem) {
-    if (!sem) return '';
-    const desc = { S: 'Sueño, alimentación, actividad y calma', V: 'Familia, afectos, amistades y comunidad', E: 'Finanzas: gastos, deudas, ahorro e ingreso', P: 'Tu meta, avances, aprendizaje y disfrute' };
     const rutas = (C.rutas || []).filter(r => rutaActiva(r.id));
-    return '<p class="lab">Tus dimensiones</p><div class="panel stack" style="gap:10px">' + C.dimensiones.map(d => {
+    return '<p class="lab">Tus dimensiones · toca una para ver sus habilidades</p><div class="grid2">' + C.dimensiones.map(d => {
       const v = sem[d.id], r = rutas.filter(x => x.dimension === d.id);
-      return '<div class="hab"><span class="e">' + cara(v) + '</span><span class="grow"><span class="row between"><b class="small">' + esc(d.emoji + ' ' + d.nombre) + '</b><span class="tiny">' + Math.round(v * 100) + '%</span></span>' +
-        '<span class="barra-p"><i style="width:' + Math.round(v * 100) + '%"></i></span><span class="tiny">' + esc(desc[d.id]) + (r.length ? ' · Ruta: ' + esc(r.map(x => x.emoji + ' ' + x.nombre).join(', ')) : '') + '</span></span></div>';
-    }).join('') + '<p class="tiny">Las misiones de cada tipo mejoran su dimensión. ' + (sem.sinE ? 'Estabilidad se estima hasta que hagas la revisión semanal.' : '') + '</p></div>';
+      return '<button class="panel dcard" data-dim="' + d.id + '"><span class="row between"><span class="e">' + d.emoji + '</span><span class="f">' + cara(v) + '</span></span>' +
+        '<b>' + esc(d.nombre) + '</b><span class="pct">' + Math.round(v * 100) + '%</span><span class="barra-p"><i style="width:' + Math.round(v * 100) + '%"></i></span>' +
+        (r.length ? '<small>' + esc(r.map(x => x.emoji + ' ' + x.nombre).join(', ')) + '</small>' : '') + '</button>';
+    }).join('') + '</div>' + (sem.sinE ? '<p class="tiny">Estabilidad se estima hasta que hagas la revisión semanal.</p>' : '');
+  }
+  function bloqueDimension(sem, id, habs) {
+    const d = C.dimensiones.find(x => x.id === id), v = sem[id], hs = habs.filter(h => h.dimension === id);
+    const rutas = (C.rutas || []).filter(r => r.dimension === id && rutaActiva(r.id));
+    return '<button class="link small" id="dimback">‹ Todas las dimensiones</button>' +
+      '<div class="panel dhead"><span class="e">' + d.emoji + '</span><div class="grow"><h2>' + esc(d.nombre) + ' <span class="f">' + cara(v) + '</span></h2><p class="small muted">' + esc(DESC_DIM[id]) + '</p>' +
+        '<span class="barra-p" style="margin-top:8px"><i style="width:' + Math.round(v * 100) + '%"></i></span><p class="tiny" style="margin-top:4px">' + Math.round(v * 100) + '% esta semana</p></div></div>' +
+      (rutas.length ? rutas.map(r => '<div class="panel gold small">' + esc(r.emoji + ' Ruta activa: ' + r.nombre) + '</div>').join('') : '') +
+      '<p class="lab">Habilidades de ' + esc(d.nombre) + '</p><div class="grid2">' + hs.map(h =>
+        '<div class="panel hcard"><span class="row between"><span class="e">' + h.emoji + '</span><span class="tiny">Nv ' + h.n + '</span></span><b>' + esc(h.nombre) + '</b>' +
+        '<span class="barra-p"><i style="width:' + h.pct + '%"></i></span><small>' + h.xp + ' XP</small></div>').join('') + '</div>' +
+      '<p class="tiny">Suben con las misiones del día, las rutinas y las misiones extra de su tipo.</p>';
   }
 
   /* ---------- pantalla 9: calendario de racha ---------- */
@@ -1093,8 +1131,25 @@
     on('#back', 'click', () => { if (i === 0) { tmp = null; inicio(); } else { tmp.i--; mazo(); } });
     on('#ok', 'click', () => {
       if (!st.p) { document.getElementById('err').textContent = 'Elige la carta principal para seguir.'; return; }
-      if (i < mz.length - 1) { tmp.i++; mazo(); } else terminarRegistro();
+      if (i < mz.length - 1) { tmp.i++; mazo(); } else if (pendientesHoy().length) sondeo(); else terminarRegistro();
     });
+  }
+  // Sondeo final: confirma misiones y rutinas que se hicieron pero no se marcaron.
+  function sondeo() {
+    const items = pendientesHoy(), sel = new Set();
+    render('<div class="top"><button class="back" id="back" aria-label="Volver">←</button>' + brand() + '<span class="tiny">Último paso</span></div>' +
+      '<h1>Antes de cerrar el día</h1><p class="small muted">¿Hiciste alguna de estas y se te olvidó marcarla? Toca las que sí.</p>' +
+      '<div class="stack" style="gap:8px">' + items.map((x, k) => '<button type="button" class="panel sec-card sondeo" data-k="' + k + '" aria-pressed="false"><div class="sec"><span class="e" aria-hidden="true">' + esc(x.emoji || '💠') + '</span><span class="t">' + esc(x.texto) + '</span><span class="marca" aria-hidden="true">○</span></div></button>').join('') + '</div>' +
+      '<div class="spacer"></div><button class="btn" id="ok">Terminar</button><button class="link small" id="ninguna">No hice ninguna</button>');
+    on('[data-k]', 'click', e => { const b = e.currentTarget, k = +b.dataset.k; if (sel.has(k)) sel.delete(k); else sel.add(k); b.setAttribute('aria-pressed', String(sel.has(k))); b.querySelector('.marca').textContent = sel.has(k) ? '✓' : '○'; });
+    on('#back', 'click', () => mazo());
+    const cerrar = () => {
+      sel.forEach(k => { const x = items[k]; if (x.tipo === 'm') { marcarMision(x.ref); x.ref.por_sondeo = true; } else { x.ref.hecha = true; x.ref.por_sondeo = true; } });
+      if (sel.size) save();
+      terminarRegistro();
+    };
+    on('#ok', 'click', cerrar);
+    on('#ninguna', 'click', () => { sel.clear(); cerrar(); });
   }
   function terminarRegistro() {
     const f = hoy(), fin = hora();
