@@ -36,7 +36,7 @@
   function nuevo() {
     return { version: 1, perfil: null, registros: [], revisiones: [], semanas: [],
       racha: { dias: 0, escudos: 0, ultimo: null, pausa: false, protegidos: [], hitos7: 0 }, retos: [], exportado: null,
-      checkins: [], checkin_omitido: [], misiones: [], principales: [], libres: [], gemas: { fragmentos: 0, adornos: [], equipado: null }, visto: {}, datos_personales: null, descubiertas: [] };
+      checkins: [], checkin_omitido: [], misiones: [], principales: [], libres: [], gemas: { fragmentos: 0, adornos: [], equipado: null }, visto: {}, datos_personales: null, descubiertas: [], rutas: {} };
   }
   // Completa campos de versiones anteriores sin perder datos.
   function migrar(x) { const b = nuevo(); Object.keys(b).forEach(k => { if (x[k] === undefined) x[k] = b[k]; }); x.gemas = Object.assign(b.gemas, x.gemas); x.racha = Object.assign(b.racha, x.racha); return x; }
@@ -266,9 +266,10 @@
     const ayer = D.misiones.filter(x => x.fecha === addDays(ctx.fecha, -1)).map(x => x.id);
     const hoyYa = D.misiones.filter(x => x.fecha === ctx.fecha && x.franja !== ctx.franja).map(x => x.id);
     const cand = [];
-    C.misiones_secundarias.filter(m => m.franja === ctx.franja && !ayer.includes(m.id) && !hoyYa.includes(m.id)).forEach(m => {
+    C.misiones_secundarias.filter(m => m.franja === ctx.franja && !ayer.includes(m.id) && !hoyYa.includes(m.id) && (!m.ruta || rutaActiva(m.ruta))).forEach(m => {
       const b = evaluarSi(m.si, ctx); if (b === 0) return;
-      cand.push({ id: m.id, puntos: P.bono_dimension[orden.indexOf(m.dimension)] + (b || 0) + aprendizaje(m, ctx.fecha), azar: hash(ctx.fecha + m.id) });
+      const bonoRuta = m.ruta ? rutaDef(m.ruta).bono_eleccion : 0;
+      cand.push({ id: m.id, puntos: P.bono_dimension[orden.indexOf(m.dimension)] + (b || 0) + bonoRuta + aprendizaje(m, ctx.fecha), azar: hash(ctx.fecha + m.id) });
     });
     cand.sort((x, y) => y.puntos - x.puntos || x.azar - y.azar);
     const opciones = cand.slice(0, P.opciones).map(c => c.id);
@@ -322,7 +323,12 @@
     let def;
     const res = D.registros.length >= 3 ? (calcular(f) || calcular(addDays(f, -1))) : null;
     const tutorialHecho = D.principales.some(x => x.id === 'MP-INI' && x.completada);
+    const rutaOn = (C.rutas || []).find(r => rutaActiva(r.id));
     if (!tutorialHecho && D.principales.filter(x => x.id === 'MP-INI').length < 2) def = C.misiones_principales.find(x => x.id === 'MP-INI');
+    else if (rutaOn) {
+      const arbol = C.misiones_principales.filter(x => x.ruta === rutaOn.id);
+      def = arbol[D.principales.filter(x => principalDef(x).ruta === rutaOn.id).length % arbol.length];
+    }
     else if (!res) def = C.misiones_principales.find(x => x.id === 'MP-ACT');
     else {
       const frena = ['S', 'V', 'E', 'P'].filter(k => !(k === 'E' && res.sinE)).sort((a, b) => res[a] - res[b])[0];
@@ -374,10 +380,36 @@
     return mp;
   }
 
+  /* ---------- rutas especiales (p. ej., Cuerpo en equilibrio) e IMC de referencia ---------- */
+  function imcInfo() {
+    const dp = D.datos_personales, I = C.perfil.imc;
+    if (!dp || !dp.peso || !dp.altura) return null;
+    const imc = dp.peso / Math.pow(dp.altura / 100, 2);
+    const adulto = dp.edad >= I.edad_min;
+    return { imc, adulto, rango: adulto ? I.rangos.find(r => imc < r.max) : null };
+  }
+  const rutaDef = id => (C.rutas || []).find(r => r.id === id);
+  // Señales de alimentación que piden cautela: si aparecen, la ruta no se ofrece y se sugiere un profesional.
+  function bloqueoRuta(r) {
+    const b = r.bloqueo; if (!b) return false;
+    return ventana(hoy(), b.ventana).filter(x => b.cartas.some(c => tiene(x, c))).length >= b.dias;
+  }
+  function elegibleRuta(r) {
+    const info = imcInfo();
+    if (!info) return { ok: false, motivo: 'sin_datos' };
+    if (!info.adulto) return { ok: false, motivo: 'edad' };
+    if (bloqueoRuta(r)) return { ok: false, motivo: 'cautela' };
+    if (info.rango.id === 'bajo') return { ok: false, motivo: 'bajo' };
+    if (!r.requiere.imc_rangos.includes(info.rango.id)) return { ok: false, motivo: 'no_aplica' };
+    return { ok: true };
+  }
+  const rutaActiva = id => { const r = rutaDef(id); return !!(r && D.rutas && D.rutas[id] && D.rutas[id].activa && !bloqueoRuta(r)); };
+  const xpMision = m => C.progreso.xp.mision + (m && m.ruta && rutaDef(m.ruta) ? rutaDef(m.ruta).bono_xp : 0);
+
   /* ---------- progreso: XP, niveles y desbloqueos ---------- */
   function xpTotal() {
     const X = C.progreso.xp;
-    return D.registros.length * X.registro + D.checkins.length * X.checkin + D.misiones.filter(m => m.hecha).length * X.mision +
+    return D.registros.length * X.registro + D.checkins.length * X.checkin + D.misiones.filter(m => m.hecha).reduce((a, m) => a + xpMision(misionPorId(m.id)), 0) +
       D.libres.filter(l => l.premiada).length * X.libre + D.principales.filter(m => m.completada).length * X.principal +
       D.revisiones.length * X.revision + (D.racha.hitos7 || 0) * X.racha7;
   }
@@ -432,7 +464,7 @@
         const d = misionPorId(m.id), frn = C.franjas.find(x => x.id === m.franja);
         const puede = !m.hecha && (m.opciones || []).length > 1;
         return '<div class="sec' + (m.hecha ? ' ok' : '') + '"><span class="e" aria-hidden="true">' + esc(d.emoji || '💠') + '</span>' +
-          '<span class="t">' + esc(conDestino(d.texto)) + '<small>' + esc(frn ? frn.nombre : '') + ' · <b class="xp">+' + C.progreso.xp.mision + ' XP</b> · +' + PM().fragmentos_por_mision + ' 💠' + (habilidadDeTag(d.tag) ? ' <span title="' + esc(habilidadDeTag(d.tag).nombre) + '">' + habilidadDeTag(d.tag).emoji + '↑</span>' : '') +
+          '<span class="t">' + esc(conDestino(d.texto)) + '<small>' + esc(frn ? frn.nombre : '') + ' · <b class="xp">+' + xpMision(d) + ' XP</b>' + (d.ruta ? ' ' + esc(rutaDef(d.ruta).emoji) : '') + ' · +' + PM().fragmentos_por_mision + ' 💠' + (habilidadDeTag(d.tag) ? ' <span title="' + esc(habilidadDeTag(d.tag).nombre) + '">' + habilidadDeTag(d.tag).emoji + '↑</span>' : '') +
           (puede ? ' · <button class="link-in" data-swap="' + m.franja + '">Otra</button>' : '') + '</small></span>' +
           '<button class="pill sm' + (m.hecha ? ' hecho' : '') + '" data-m="' + m.franja + '">' + (m.hecha ? '✓' : 'Hecha') + '</button></div>';
       }).join('') : '<p class="tiny">Registra tu primer día para recibir misiones.</p>');
@@ -448,7 +480,7 @@
     const f = hoy();
     app.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => {
       const m = D.misiones.find(x => x.fecha === f && x.franja === b.dataset.m); if (!m) return;
-      marcarMision(m); if (m.hecha) { const h = habilidadDeTag(misionPorId(m.id).tag); toast('+' + C.progreso.xp.mision + ' XP · +' + PM().fragmentos_por_mision + ' 💠' + (h ? ' · ' + h.nombre : '')); } rehacer(); revisarNivel();
+      marcarMision(m); if (m.hecha) { const h = habilidadDeTag(misionPorId(m.id).tag); toast('+' + xpMision(misionPorId(m.id)) + ' XP · +' + PM().fragmentos_por_mision + ' 💠' + (h ? ' · ' + h.nombre : '')); } rehacer(); revisarNivel();
     }));
     app.querySelectorAll('[data-swap]').forEach(b => b.addEventListener('click', () => {
       const m = D.misiones.find(x => x.fecha === f && x.franja === b.dataset.swap); if (m) { cambiarMision(m); rehacer(); }
@@ -774,6 +806,7 @@
     render(
       '<div class="top"><button class="back" id="back" aria-label="Volver">←</button>' + brand() + '<span class="chip gold">Nivel ' + nv.n + '</span></div>' +
       '<div class="panel perfil-top"><div class="avatar">' + avatarSVG(st, 84) + '</div><div><h2>' + esc(p.apodo) + '</h2><p class="small muted">Código ' + esc(p.id_probador) + ' · ' + nv.xp + ' XP</p></div></div>' +
+      bloqueDimensiones(sem) +
       '<p class="lab">Tu información</p><div class="panel stack" style="gap:8px">' +
         '<label class="small">Nombre o apodo<input type="text" id="apodo" maxlength="20" value="' + esc(p.apodo) + '"></label>' +
         '<p class="small">Tu meta ahora</p><div class="chk-ops">' + rutas.map(r => '<button class="pill sm2' + (p.ruta_proposito === r[0] ? ' sel' : '') + '" data-ruta="' + r[0] + '">' + r[1] + '</button>').join('') + '</div>' +
@@ -796,11 +829,7 @@
         '<p class="small">🛟 Persona SOS: <b>' + (p.sos ? 'Sí' : 'Aún no') + '</b> · 🏡 Familia o similar: <b>' + (p.familiar ? 'Sí' : 'Aún no') + '</b></p>' +
         pv.cartas.map(id => '<p class="small" style="margin-top:4px">' + esc(IDX[id].card.emoji + ' ' + IDX[id].card.texto) + ': ' + icoEstado[estadoCarta(id)] + '</p>').join('') +
         '<p class="tiny" style="margin-top:6px">Esta semana, según tus cartas. No tener pareja no resta.</p></div>' +
-      '<p class="lab">Datos personales (opcional)</p><div class="panel stack" style="gap:8px">' +
-        '<p class="tiny">Se guardan solo en este celular. No se usan para el puntaje, no cambian a Gemys y no van en el CSV.</p>' +
-        '<div class="dp">' + C.perfil.datos_personales.map(x => '<label class="small">' + esc(x.nombre) + ' (' + esc(x.unidad) + ')<input type="number" inputmode="numeric" id="dp_' + x.id + '" min="' + x.min + '" max="' + x.max + '" value="' + esc(dp[x.id] || '') + '"></label>').join('') + '</div>' +
-        '<p class="err" id="errdp"></p><div class="row" style="gap:8px"><button class="btn sec grow" id="guardardp" style="min-height:44px">Guardar datos</button>' +
-        (D.datos_personales ? '<button class="btn ghost" id="borrardp" style="min-height:44px;width:auto">Borrar</button>' : '') + '</div></div>');
+      bloqueDatosPersonales(dp) + bloqueRutas());
     on('#back', 'click', inicio);
     on('[data-ruta]', 'click', e => { app.querySelectorAll('[data-ruta]').forEach(b => b.classList.toggle('sel', b === e.currentTarget)); });
     on('#guardar', 'click', () => {
@@ -813,17 +842,77 @@
       save(); toast('Cambios guardados'); perfil();
     });
     on('#guardardp', 'click', () => {
-      const out = {};
+      const err = document.getElementById('errdp'), out = {};
+      if (!document.getElementById('consdp').checked) { err.textContent = 'Para guardar tus datos, marca la autorización.'; return; }
       for (const x of C.perfil.datos_personales) {
         const v = document.getElementById('dp_' + x.id).value.trim();
         if (!v) continue;
         const n = Number(v);
-        if (!(n >= x.min && n <= x.max)) { document.getElementById('errdp').textContent = esc(x.nombre) + ': escribe un valor entre ' + x.min + ' y ' + x.max + '.'; return; }
+        if (!(n >= x.min && n <= x.max)) { err.textContent = x.nombre + ': escribe un valor entre ' + x.min + ' y ' + x.max + '.'; return; }
         out[x.id] = n;
       }
-      D.datos_personales = Object.keys(out).length ? Object.assign(out, { actualizado: hoy() }) : null; save(); toast('Datos guardados en este celular'); perfil();
+      if (!Object.keys(out).length) { err.textContent = 'Escribe al menos un dato.'; return; }
+      D.datos_personales = Object.assign(out, { actualizado: hoy(), consentimiento: { fecha: hoy(), hora: hora(), version: C.perfil.consentimiento.version } });
+      save(); toast('Datos guardados solo en este celular'); perfil();
+      const el = document.getElementById('referencia'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
-    on('#borrardp', 'click', () => { D.datos_personales = null; save(); toast('Datos personales borrados'); perfil(); });
+    on('#borrardp', 'click', () => {
+      D.datos_personales = null; Object.keys(D.rutas || {}).forEach(k => D.rutas[k].activa = false);
+      save(); toast('Datos personales borrados y autorización retirada'); perfil();
+    });
+    on('[data-ruta-on]', 'click', e => {
+      const id = e.currentTarget.dataset.rutaOn; D.rutas[id] = { activa: true, desde: hoy() }; save();
+      toast('✨ Ruta activada: verás misiones de ' + rutaDef(id).nombre); perfil();
+    });
+    on('[data-ruta-off]', 'click', e => {
+      const id = e.currentTarget.dataset.rutaOff; D.rutas[id] = Object.assign(D.rutas[id] || {}, { activa: false, hasta: hoy() }); save();
+      toast('Ruta desactivada'); perfil();
+    });
+  }
+  function bloqueDatosPersonales(dp) {
+    const tiene = !!D.datos_personales;
+    return '<p class="lab">Datos personales (opcional)</p><div class="panel stack" style="gap:8px">' +
+      '<div class="dp">' + C.perfil.datos_personales.map(x => '<label class="small">' + esc(x.nombre) + ' (' + esc(x.unidad) + ')<input type="number" inputmode="decimal" id="dp_' + x.id + '" min="' + x.min + '" max="' + x.max + '" value="' + esc(dp[x.id] || '') + '"></label>').join('') + '</div>' +
+      '<label class="check small"><input type="checkbox" id="consdp"' + (tiene ? ' checked' : '') + '><span>' + esc(C.perfil.consentimiento.texto) + '</span></label>' +
+      (tiene ? '<p class="tiny">Autorizaste el ' + esc(fechaLarga(D.datos_personales.consentimiento ? D.datos_personales.consentimiento.fecha : D.datos_personales.actualizado)) + '. Borrar tus datos también retira la autorización.</p>' : '') +
+      '<p class="err" id="errdp"></p><div class="row" style="gap:8px"><button class="btn sec grow" id="guardardp" style="min-height:44px">Guardar datos</button>' +
+      (tiene ? '<button class="btn ghost" id="borrardp" style="min-height:44px;width:auto">Borrar</button>' : '') + '</div></div>';
+  }
+  function bloqueRutas() {
+    const info = imcInfo();
+    if (!info) return '';
+    const I = C.perfil.imc;
+    let html = '<div class="panel" id="referencia"><p class="small"><b>Tu referencia</b></p>';
+    if (!info.adulto) html += '<p class="small muted" style="margin-top:4px">Los rangos de IMC para adultos no aplican a tu edad o falta tu edad. Si tienes dudas sobre tu peso, habla con un profesional de salud.</p></div>';
+    else {
+      html += '<p style="margin-top:4px">IMC <b>' + info.imc.toFixed(1).replace('.', ',') + '</b> · ' + esc(info.rango.nombre) + '</p><p class="tiny" style="margin-top:4px">' + esc(I.nota) + '</p></div>';
+      (C.rutas || []).forEach(r => {
+        const el = elegibleRuta(r), on = D.rutas[r.id] && D.rutas[r.id].activa;
+        if (el.ok || on) {
+          html += '<div class="panel gold"><p class="small gold-t">' + esc(r.emoji) + ' Ruta especial · Salud</p><p style="font-weight:700;margin-top:2px">' + esc(r.nombre) + '</p>' +
+            '<p class="small muted" style="margin-top:2px">' + esc(r.descripcion) + '</p>' +
+            '<p class="tiny" style="margin-top:6px">Sus misiones dan +' + r.bono_xp + ' XP extra y alimentan tu dimensión Salud. Premia hábitos, no kilos. Puedes desactivarla cuando quieras.</p>' +
+            (on && bloqueoRuta(r) ? '<p class="small" style="margin-top:6px">⏸️ En pausa: esta semana notamos señales de comer poco o saltarte comidas. Antes de seguir, habla con un profesional de salud.</p>' : '') +
+            (on ? '<button class="btn sec" data-ruta-off="' + r.id + '" style="margin-top:10px;min-height:44px">Desactivar ruta</button>'
+                : '<button class="btn" data-ruta-on="' + r.id + '" style="margin-top:10px;min-height:44px">Activar ruta</button>') + '</div>';
+        } else if (el.motivo === 'cautela') {
+          html += '<div class="panel warn small">Antes de cualquier plan con tu peso, vale la pena hablar con un profesional de salud: esta semana notamos días de comer poco o saltarte comidas.</div>';
+        } else if (el.motivo === 'bajo') {
+          html += '<div class="panel warn small">Tu IMC está por debajo del rango de referencia. Te sugerimos consultarlo con tu EPS o un profesional de salud.</div>';
+        }
+      });
+    }
+    return html;
+  }
+  function bloqueDimensiones(sem) {
+    if (!sem) return '';
+    const desc = { S: 'Sueño, alimentación, actividad y calma', V: 'Familia, afectos, amistades y comunidad', E: 'Finanzas: gastos, deudas, ahorro e ingreso', P: 'Tu meta, avances, aprendizaje y disfrute' };
+    const rutas = (C.rutas || []).filter(r => rutaActiva(r.id));
+    return '<p class="lab">Tus dimensiones</p><div class="panel stack" style="gap:10px">' + C.dimensiones.map(d => {
+      const v = sem[d.id], r = rutas.filter(x => x.dimension === d.id);
+      return '<div class="hab"><span class="e">' + cara(v) + '</span><span class="grow"><span class="row between"><b class="small">' + esc(d.emoji + ' ' + d.nombre) + '</b><span class="tiny">' + Math.round(v * 100) + '%</span></span>' +
+        '<span class="barra-p"><i style="width:' + Math.round(v * 100) + '%"></i></span><span class="tiny">' + esc(desc[d.id]) + (r.length ? ' · Ruta: ' + esc(r.map(x => x.emoji + ' ' + x.nombre).join(', ')) : '') + '</span></span></div>';
+    }).join('') + '<p class="tiny">Las misiones de cada tipo mejoran su dimensión. ' + (sem.sinE ? 'Estabilidad se estima hasta que hagas la revisión semanal.' : '') + '</p></div>';
   }
 
   /* ---------- pantalla 9: calendario de racha ---------- */
@@ -899,8 +988,8 @@
     const f = hoy(), res = calcular(f) || calcular(addDays(f, -1)); if (!res) return [];
     const puntos = [];
     C.misiones_principales.forEach(d => {
-      if (d.id === 'MP-INI') return;
-      const v = d.componente ? res.comp[d.componente] : res[d.dimension];
+      if (d.id === 'MP-INI' || (d.ruta && !rutaActiva(d.ruta))) return;
+      const v = d.ruta ? res.S - 0.01 : d.componente ? res.comp[d.componente] : res[d.dimension];
       if (d.dimension === 'E' && res.sinE) return;
       puntos.push({ id: d.id, v });
     });
