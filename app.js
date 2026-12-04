@@ -247,6 +247,7 @@
     if (si.carta && si.ultimo) return ctx.ultimo && tiene(ctx.ultimo, si.carta) ? P.bono_condicion : 0;
     if (si.carta) return ctx.regs.filter(r => tiene(r, si.carta)).length >= si.dias ? P.bono_condicion : 0;
     if (si.dim_baja) return ctx.frena === si.dim_baja ? P.bono_condicion : 0;
+    if (si.aprende) return aprendizajesComida().some(a => a.id === si.aprende) ? P.bono_condicion + 1 : 0;
     if (si.revision) { const x = IDX[si.revision]; const r = x ? respuestaRev(x.mazo.id) : null; return r && r.id === si.revision ? P.bono_condicion : 0; }
     if (si.sin_revision) return !ultimaRevision() ? P.bono_condicion : 0;
     if (si.ruta) return D.perfil.ruta_proposito === si.ruta ? P.bono_condicion : 0;
@@ -305,6 +306,16 @@
   }
   const vencida = x => !x.hecha && (x.fecha < hoy() || idxFranja(x.franja) < idxFranja(franjaActual().id));
   const rutinaDef = id => (C.rutinas || []).find(r => r.id === id) || {};
+  // Gemys aprende de las comidas: cuenta situaciones repetidas en las últimas semanas.
+  function aprendizajesComida() {
+    const CR = C.comida_rapida; if (!CR) return [];
+    const desde = addDays(hoy(), -(CR.ventana_aprendizaje - 1)), cnt = {};
+    D.rutinas.filter(r => r.fecha >= desde && r.detalle).forEach(r => r.detalle.sits.forEach(id => {
+      const x = CR.situaciones.find(z => z.id === id); if (x && x.aprende) cnt[x.aprende] = (cnt[x.aprende] || 0) + 1;
+    }));
+    return Object.keys(cnt).filter(k => cnt[k] >= CR.umbral).map(k => Object.assign({ id: k, n: cnt[k] }, CR.aprendizajes[k])).sort((a, b) => b.n - a.n);
+  }
+  function comidasHoy() { return D.rutinas.filter(r => r.fecha === hoy() && r.detalle && r.detalle.tipo).map(r => C.comida_rapida.tipos.find(t => t.id === r.detalle.tipo)).filter(Boolean); }
   function asegurarRutina() {
     const f = hoy(), fr = franjaActual().id, def = (C.rutinas || []).find(r => r.franja === fr);
     if (!def) return null;
@@ -504,7 +515,8 @@
     }));
     app.querySelectorAll('[data-rut]').forEach(b => b.addEventListener('click', () => {
       const r = D.rutinas.find(x => x.fecha === f && x.id === b.dataset.rut); if (!r) return;
-      r.hecha = !r.hecha; save(); if (r.hecha) toast('+' + rutinaDef(r.id).xp + ' XP'); rehacer(); revisarNivel();
+      if (!r.hecha && rutinaDef(r.id).tag === 'comida' && C.comida_rapida) return comidaRapida(r, rehacer);
+      r.hecha = !r.hecha; if (!r.hecha) delete r.detalle; save(); if (r.hecha) toast('+' + rutinaDef(r.id).xp + ' XP'); rehacer(); revisarNivel();
     }));
     app.querySelectorAll('[data-swap]').forEach(b => b.addEventListener('click', () => {
       const m = D.misiones.find(x => x.fecha === f && x.franja === b.dataset.swap); if (m) { cambiarMision(m); rehacer(); }
@@ -623,7 +635,7 @@
     D.retos.forEach(t => filas.push([p.id_probador, p.apodo, C.version, t.fecha, '', '', '', '', 'RETO', t.id, 'T', t.cumplido ? 1 : 0, 'v1.1']));
     D.checkins.forEach(c => filas.push([p.id_probador, p.apodo, C.version, c.fecha, c.hora || '', '', '', 'S', 'CHECKIN', c.carta, 'C', '', c.estado]));
     D.misiones.forEach(m => filas.push([p.id_probador, p.apodo, C.version, m.fecha, '', '', '', misionPorId(m.id).dimension || '', 'MISION', m.id, 'M', m.hecha ? 1 : 0, m.franja + (m.cambios ? ' · cambios ' + m.cambios : '') + (m.por_sondeo ? ' · sondeo' : '') + (vencida(m) ? ' · vencida' : '')]));
-    D.rutinas.forEach(r => filas.push([p.id_probador, p.apodo, C.version, r.fecha, '', '', '', 'S', 'RUTINA', r.id, 'RT', r.hecha ? 1 : 0, r.franja + (r.por_sondeo ? ' · sondeo' : '') + (vencida(r) ? ' · vencida' : '')]));
+    D.rutinas.forEach(r => filas.push([p.id_probador, p.apodo, C.version, r.fecha, '', '', '', 'S', 'RUTINA', r.id, 'RT', r.hecha ? 1 : 0, r.franja + (r.por_sondeo ? ' · sondeo' : '') + (vencida(r) ? ' · vencida' : '') + (r.detalle ? ' · ' + r.detalle.tipo + (r.detalle.sits.length ? '+' + r.detalle.sits.join('+') : '') : '')]));
     D.libres.forEach(l => filas.push([p.id_probador, p.apodo, C.version, l.fecha, l.hora, '', '', '', 'LIBRE', l.cats.join('+'), 'L', l.premiada ? 1 : 0, (l.cumplio ? 'cumplió ' + l.cumplio + ' · ' : '') + l.nota]));
     D.principales.forEach(m => filas.push([p.id_probador, p.apodo, C.version, m.inicio, '', '', '', principalDef(m).dimension || '', 'PRINCIPAL', m.id, 'MP', m.completada ? 1 : 0, m.semana + ' · ' + Math.min(progresoPrincipal(m), m.meta) + '/' + m.meta]));
     return csv(filas);
@@ -962,6 +974,16 @@
         (r.length ? '<small>' + esc(r.map(x => x.emoji + ' ' + x.nombre).join(', ')) + '</small>' : '') + '</button>';
     }).join('') + '</div>' + (sem.sinE ? '<p class="tiny">Estabilidad se estima hasta que hagas la revisión semanal.</p>' : '');
   }
+  function bloqueAprendizajes(dim) {
+    const CR = C.comida_rapida; if (!CR) return '';
+    const dimDe = k => (CR.situaciones.find(x => x.aprende === k) || {}).dimension;
+    const ap = aprendizajesComida().filter(a => dimDe(a.id) === dim);
+    if (!ap.length) return '';
+    const muchos = aprendizajesComida().filter(a => ['ansiedad', 'exceso'].includes(a.id)).reduce((s2, a) => s2 + a.n, 0) >= CR.umbral_profesional;
+    return '<p class="lab">Gemys aprendió de tus comidas (' + CR.ventana_aprendizaje + ' días)</p>' + ap.map(a =>
+      '<div class="panel item"><b>' + esc(a.emoji + ' ' + a.texto) + '</b> <span class="tiny">· ' + a.n + ' veces</span><p class="small muted" style="margin-top:4px">' + esc(a.sugerencia) + '</p></div>').join('') +
+      (dim === 'S' && muchos ? '<div class="panel warn small">' + esc(CR.nota_profesional) + '</div>' : '');
+  }
   function bloqueDimension(sem, id, habs) {
     const d = C.dimensiones.find(x => x.id === id), v = sem[id], hs = habs.filter(h => h.dimension === id);
     const rutas = (C.rutas || []).filter(r => r.dimension === id && rutaActiva(r.id));
@@ -969,6 +991,7 @@
       '<div class="panel dhead"><span class="e">' + d.emoji + '</span><div class="grow"><h2>' + esc(d.nombre) + ' <span class="f">' + cara(v) + '</span></h2><p class="small muted">' + esc(DESC_DIM[id]) + '</p>' +
         '<span class="barra-p" style="margin-top:8px"><i style="width:' + Math.round(v * 100) + '%"></i></span><p class="tiny" style="margin-top:4px">' + Math.round(v * 100) + '% esta semana</p></div></div>' +
       (rutas.length ? rutas.map(r => '<div class="panel gold small">' + esc(r.emoji + ' Ruta activa: ' + r.nombre) + '</div>').join('') : '') +
+      bloqueAprendizajes(id) +
       '<p class="lab">Habilidades de ' + esc(d.nombre) + '</p><div class="grid2">' + hs.map(h =>
         '<div class="panel hcard"><span class="row between"><span class="e">' + h.emoji + '</span><span class="tiny">Nv ' + h.n + '</span></span><b>' + esc(h.nombre) + '</b>' +
         '<span class="barra-p"><i style="width:' + h.pct + '%"></i></span><small>' + h.xp + ' XP</small></div>').join('') + '</div>' +
@@ -1101,12 +1124,42 @@
     });
   }
 
+  /* ---------- consulta rápida de comida ---------- */
+  function comidaRapida(r, volver) {
+    const CR = C.comida_rapida, sel = { tipo: null, sits: [] };
+    const pinta = () => {
+      const suf = sel.tipo ? sufijo(sel.tipo) : null;
+      const sits = suf ? CR.situaciones.filter(x => x.aplica_a.includes(suf)) : [];
+      sel.sits = sel.sits.filter(id => sits.some(x => x.id === id));
+      render('<div class="top"><button class="back" id="back" aria-label="Volver">←</button>' + brand() + '<span class="tiny">' + esc(rutinaDef(r.id).confirmar || '') + '</span></div>' +
+        '<h1>' + esc(CR.titulo) + '</h1>' +
+        '<p class="lab">Tipo · elige uno</p><div class="mazo" id="tipos">' + CR.tipos.map(t => carta(t, sel.tipo === t.id)).join('') + '</div>' +
+        (suf ? '<p class="lab">¿Qué pasó? · opcional, las que apliquen</p><div class="mazo" id="sits">' + sits.map(x => carta(x, sel.sits.includes(x.id), ' sit')).join('') + '</div>'
+             : '<div class="vacio">Elige el tipo para ver las situaciones</div>') +
+        '<p class="tiny">Gemys aprende de tus comidas para proponerte mejores decisiones. Sin culpas: es solo información para ti.</p>' +
+        '<p class="err" id="err"></p><div class="spacer"></div><button class="btn" id="ok">Guardar</button><button class="link small" id="skip">Solo marcar, sin detalles</button>');
+      on('#tipos .carta', 'click', e => { sel.tipo = e.currentTarget.dataset.id; pinta(); });
+      on('#sits .carta', 'click', e => { const id = e.currentTarget.dataset.id, k = sel.sits.indexOf(id); if (k >= 0) sel.sits.splice(k, 1); else sel.sits.push(id); e.currentTarget.setAttribute('aria-pressed', String(k < 0)); });
+      on('#back', 'click', () => volver());
+      const marcar = det => { r.hecha = true; if (det) r.detalle = det; save(); toast('+' + rutinaDef(r.id).xp + ' XP'); volver(); revisarNivel(); };
+      on('#ok', 'click', () => { if (!sel.tipo) { document.getElementById('err').textContent = 'Elige el tipo de comida.'; return; } marcar({ tipo: sel.tipo, sits: sel.sits.slice(), hora: hora() }); });
+      on('#skip', 'click', () => marcar(null));
+    };
+    pinta();
+  }
+
   /* ---------- pantalla 3: registro (6 mazos) ---------- */
   function registro(existente) {
     const sel = {};
     C.mazos.forEach(m => sel[m.id] = { p: null, s: [] });
     if (existente) existente.cartas.forEach(c => { const x = IDX[c.carta]; if (!x || !sel[c.mazo]) return; if (x.tipo === 'P') sel[c.mazo].p = c.carta; else sel[c.mazo].s.push(c.carta); });
-    tmp = { i: 0, sel, inicio: existente ? existente.inicio : hora(), editar: !!existente };
+    // Si ya contó sus comidas del día, se sugiere la carta principal de "Hoy comí" (la más frecuente; en empate, la menos saludable).
+    const cm = !existente && C.comida_rapida ? comidasHoy() : [];
+    if (cm.length && sel['SAL-COM'] && !sel['SAL-COM'].p) {
+      const cnt = {}; cm.forEach(t => cnt[t.principal] = (cnt[t.principal] || 0) + 1);
+      sel['SAL-COM'].p = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || IDX[a].card.valor - IDX[b].card.valor)[0];
+    }
+    tmp = { i: 0, sel, inicio: existente ? existente.inicio : hora(), editar: !!existente, sugeridoComida: cm.length };
     mazo();
   }
   function mazo() {
@@ -1116,6 +1169,7 @@
     render(
       '<div class="top"><button class="back" id="back" aria-label="Volver">←</button>' + brand() + '<span class="tiny">' + (i + 1) + '/' + mz.length + '</span></div>' + prog(i, mz.length) +
       '<h1>' + esc(m.titulo) + '</h1>' +
+      (m.id === 'SAL-COM' && tmp.sugeridoComida ? '<p class="tiny">💡 Sugerida según ' + (tmp.sugeridoComida === 1 ? 'la comida' : 'las ' + tmp.sugeridoComida + ' comidas') + ' que contaste hoy. Puedes cambiarla.</p>' : '') +
       '<p class="lab">Carta principal · elige una</p><div class="mazo" id="pr">' + m.principal.map(c => carta(c, st.p === c.id)).join('') + '</div>' +
       (pSel ? '<p class="lab">Con «' + esc(pSel.texto) + '» · opcional, las que apliquen</p><div class="mazo" id="si">' + sits.map(c => carta(c, st.s.includes(c.id), ' sit')).join('') + '</div>'
             : '<div class="vacio">Elige la carta principal para ver las situaciones</div>') +

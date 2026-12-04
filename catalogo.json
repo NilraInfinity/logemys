@@ -1,5 +1,5 @@
 {
-  "version": "1.5.2",
+  "version": "1.5.3",
   "parametros": {
     "umbral_patron": 3,
     "patrimonio": 500,
@@ -2583,6 +2583,61 @@
       "tag": "descanso",
       "emoji": "📵",
       "texto": "Pantalla fuera 30 minutos antes de dormir: dormir bien también regula el apetito."
+    },
+    {
+      "id": "SEC-C-01",
+      "franja": "mediodia",
+      "dimension": "S",
+      "si": {
+        "aprende": "ansiedad"
+      },
+      "tag": "pausa",
+      "emoji": "🌬️",
+      "texto": "Si hoy te da ansiedad antes de comer: 3 respiraciones lentas y un vaso de agua."
+    },
+    {
+      "id": "SEC-C-02",
+      "franja": "noche",
+      "dimension": "E",
+      "si": {
+        "aprende": "credito"
+      },
+      "tag": "ahorro",
+      "emoji": "🍱",
+      "texto": "Deja listo el almuerzo de mañana para no depender de la tarjeta."
+    },
+    {
+      "id": "SEC-C-03",
+      "franja": "mediodia",
+      "dimension": "S",
+      "si": {
+        "aprende": "eleccion"
+      },
+      "tag": "comida",
+      "emoji": "🔁",
+      "texto": "Antes de pedir, mira 2 opciones y elige la que mejor te haga sentir después."
+    },
+    {
+      "id": "SEC-C-04",
+      "franja": "mediodia",
+      "dimension": "S",
+      "si": {
+        "aprende": "exceso"
+      },
+      "tag": "comida",
+      "emoji": "🍽️",
+      "texto": "Sirve una porción y espera 10 minutos antes de repetir."
+    },
+    {
+      "id": "SEC-C-05",
+      "franja": "manana",
+      "dimension": "E",
+      "si": {
+        "aprende": "caro"
+      },
+      "tag": "ahorro",
+      "emoji": "💸",
+      "texto": "Decide hoy cuánto vas a gastar en comida, antes de salir."
     }
   ],
   "misiones_libres": {
@@ -2937,5 +2992,165 @@
       "xp": 2,
       "confirmar": "Cené"
     }
-  ]
+  ],
+  "comida_rapida": {
+    "titulo": "¿Cómo fue esa comida?",
+    "ventana_aprendizaje": 14,
+    "umbral": 3,
+    "umbral_profesional": 4,
+    "tipos": [
+      {
+        "id": "CMD-T1",
+        "texto": "Saludable",
+        "emoji": "🥗",
+        "valor": 1.0,
+        "principal": "SAL-COM-P1"
+      },
+      {
+        "id": "CMD-T2",
+        "texto": "Mixta",
+        "emoji": "🍲",
+        "valor": 0.7,
+        "principal": "SAL-COM-P2"
+      },
+      {
+        "id": "CMD-T3",
+        "texto": "Poco saludable",
+        "emoji": "🍕",
+        "valor": 0.4,
+        "principal": "SAL-COM-P3"
+      }
+    ],
+    "situaciones": [
+      {
+        "id": "CMD-S1",
+        "texto": "Casera",
+        "emoji": "🍳",
+        "aplica_a": [
+          "T1",
+          "T2"
+        ],
+        "dimension": "S"
+      },
+      {
+        "id": "CMD-S2",
+        "texto": "Con alguien",
+        "emoji": "👥",
+        "aplica_a": [
+          "T1",
+          "T2",
+          "T3"
+        ],
+        "dimension": "V"
+      },
+      {
+        "id": "CMD-S3",
+        "texto": "A la carrera",
+        "emoji": "⏱️",
+        "aplica_a": [
+          "T1",
+          "T2",
+          "T3"
+        ],
+        "dimension": "S"
+      },
+      {
+        "id": "CMD-S4",
+        "texto": "Por ansiedad o estrés",
+        "emoji": "😰",
+        "aplica_a": [
+          "T1",
+          "T2",
+          "T3"
+        ],
+        "dimension": "S",
+        "aprende": "ansiedad"
+      },
+      {
+        "id": "CMD-S5",
+        "texto": "Comí de más",
+        "emoji": "⬆️",
+        "aplica_a": [
+          "T1",
+          "T2",
+          "T3"
+        ],
+        "dimension": "S",
+        "aprende": "exceso"
+      },
+      {
+        "id": "CMD-S6",
+        "texto": "Por antojo",
+        "emoji": "🤤",
+        "aplica_a": [
+          "T2",
+          "T3"
+        ],
+        "dimension": "S"
+      },
+      {
+        "id": "CMD-S7",
+        "texto": "Pagué con tarjeta de crédito",
+        "emoji": "💳",
+        "aplica_a": [
+          "T1",
+          "T2",
+          "T3"
+        ],
+        "dimension": "E",
+        "aprende": "credito"
+      },
+      {
+        "id": "CMD-S8",
+        "texto": "Más caro de lo planeado",
+        "emoji": "💸",
+        "aplica_a": [
+          "T1",
+          "T2",
+          "T3"
+        ],
+        "dimension": "E",
+        "aprende": "caro"
+      },
+      {
+        "id": "CMD-S9",
+        "texto": "Pude elegir mejor",
+        "emoji": "🔁",
+        "aplica_a": [
+          "T2",
+          "T3"
+        ],
+        "dimension": "S",
+        "aprende": "eleccion"
+      }
+    ],
+    "aprendizajes": {
+      "ansiedad": {
+        "emoji": "😰",
+        "texto": "Varias comidas por ansiedad o estrés",
+        "sugerencia": "Antes de comer con ansiedad, prueba 3 respiraciones lentas y un vaso de agua."
+      },
+      "exceso": {
+        "emoji": "⬆️",
+        "texto": "Varias veces comiste de más",
+        "sugerencia": "Sirve una porción y espera unos minutos antes de repetir, sin culpas."
+      },
+      "credito": {
+        "emoji": "💳",
+        "texto": "Varias comidas pagadas con tarjeta de crédito",
+        "sugerencia": "Preparar el almuerzo un par de días evita intereses y cuida tu Estabilidad."
+      },
+      "caro": {
+        "emoji": "💸",
+        "texto": "Varias comidas más caras de lo planeado",
+        "sugerencia": "Decide antes de salir cuánto vas a gastar en comida."
+      },
+      "eleccion": {
+        "emoji": "🔁",
+        "texto": "Varias veces sentiste que pudiste elegir mejor",
+        "sugerencia": "Antes de pedir, mira 2 opciones y elige la que mejor te haga sentir después."
+      }
+    },
+    "nota_profesional": "Si comer por ansiedad o comer de más se repite seguido, hablarlo con un profesional de salud puede ayudarte."
+  }
 }
