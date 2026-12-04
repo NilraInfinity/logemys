@@ -624,7 +624,7 @@
       '<p class="burbuja"><span class="quien">Gemys</span>' + esc(frase || st.frase) + '</p>' +
       '<p class="nivel">' + esc(st.nivel.nombre) + (st.rubi ? ' <span class="tiny">· especial</span>' : '') + (delta != null ? ' <span class="delta ' + (delta >= 0 ? 'up' : 'down') + '">' + (delta >= 0 ? '+' : '') + delta + '</span>' : '') + '</p>' +
       '<p class="small muted">' + (sig ? 'Faltan <b>' + falta + '</b> para ' + esc(sig.nombre) : 'Nivel máximo') + ' · ' + sem.puntaje + ' pts' +
-        (d && sig ? ' · Frena: <b>' + esc(d.nombre) + '</b>' : '') + '</p>' + botonNivel() + '</div>';
+        (d && sig ? ' · Frena: <b>' + esc(d.nombre) + '</b>' : '') + '</p></div>';
   }
 
   /* ---------- exportación ---------- */
@@ -681,6 +681,34 @@
   function on(sel, ev, fn) {
     app.querySelectorAll(sel).forEach(el => el.addEventListener(ev, fn));
     if (sel === '#back' && ev === 'click') { atras = fn; if (!(history.state && history.state.logemys)) history.pushState({ logemys: 1 }, ''); }
+  }
+
+  /* ---------- barras globales: superior (contadores) e inferior (menú) ---------- */
+  function setAtras(fn) { atras = fn; if (!(history.state && history.state.logemys)) history.pushState({ logemys: 1 }, ''); }
+  function barraSuperior() {
+    const f = hoy(), res = D.registros.length ? calcular(f) : null, sem = res || (D.semanas.length ? D.semanas[D.semanas.length - 1] : null);
+    const gema = sem ? estadoAvatar(sem, regDe(f)).nivel : C.niveles[0], nv = nivelXP(xpTotal()), ra = rachaVigente();
+    const mini = '<svg width="24" height="24" viewBox="-50 -50 100 100" aria-hidden="true"><polygon points="-42,-14 -24,-40 24,-40 42,-14 0,46" fill="' + gema.color + '" stroke="rgba(19,39,42,.45)" stroke-width="5" stroke-linejoin="round"/><polygon points="-24,-40 24,-40 8,-14 -8,-14" fill="#fff" opacity=".35"/></svg>';
+    return '<div class="topbar">' +
+      '<button class="stat-b nivelb" id="nivel" aria-label="Nivel ' + nv.n + ', ' + (nv.xp - nv.desde) + ' de ' + (nv.hasta - nv.desde) + ' XP. Ver tu progreso">' + mini +
+        '<span class="nvt"><b>Nv ' + nv.n + '</b><span class="mini-xp"><i style="width:' + (nv.max ? 100 : Math.round(100 * (nv.xp - nv.desde) / (nv.hasta - nv.desde))) + '%"></i></span></span></button>' +
+      '<button class="stat-b fuego" id="racha" aria-label="Racha: ' + ra.dias + ' días">🔥 <b>' + ra.dias + '</b>' + (D.racha.pausa ? ' ⏸️' : '') + '</button>' +
+      '<button class="stat-b frag" id="gemas" aria-label="Fragmentos: ' + D.gemas.fragmentos + '">💠 <b>' + D.gemas.fragmentos + '</b></button>' +
+      '<button class="yo" id="perfil" aria-label="Tu perfil">' + esc((D.perfil.apodo || '?').trim().charAt(0).toUpperCase()) + '</button></div>';
+  }
+  function navInferior(activo) {
+    const f = hoy(), revPend = !ultimaRevision() || diffDays(ultimaRevision().fecha, f) >= 7 || (parse(f).getDay() === 0 && ultimaRevision().fecha !== f);
+    const sinCopia = D.registros.length >= 3 && (!D.exportado || diffDays(D.exportado, f) >= 7);
+    const it = [['inicio', '🏠', 'Inicio', false], ['revision', '🗓️', 'Revisión', revPend], ['tienda', '💎', 'Tienda', false], ['perfil', '👤', 'Perfil', sinCopia], ['ayuda', '🛟', 'Ayuda', false]];
+    return '<nav class="nav-inf" aria-label="Menú principal">' + it.map(x => '<button class="nv' + (x[0] === activo ? ' on' : '') + '" data-nav="' + x[0] + '" aria-label="' + x[2] + '"' + (x[0] === activo ? ' aria-current="page"' : '') + '><span aria-hidden="true">' + x[1] + '</span><small>' + x[2] + '</small>' + (x[3] ? '<i class="badge"></i>' : '') + '</button>').join('') + '</nav>';
+  }
+  function enlazarBarras(volverA) {
+    const ir = { inicio: () => inicio(), revision: () => revision(), tienda: () => tienda(), perfil: () => perfil(), ayuda: () => ayuda(volverA || inicio) };
+    on('[data-nav]', 'click', e => { const k = e.currentTarget.dataset.nav; if (ir[k]) ir[k](); });
+    on('#nivel', 'click', resumen);
+    on('#racha', 'click', () => calendario());
+    on('#gemas', 'click', tienda);
+    on('#perfil', 'click', () => perfil());
   }
 
   /* ---------- pantalla 0: bienvenida ---------- */
@@ -788,30 +816,20 @@
     if (ra.rota) frase = 'Nuestra racha se reinició, pero tu progreso sigue intacto. Hoy empezamos una nueva.';
     else if (chk && chk.estado === 'agotado' && !reg && horaActual() < 15) frase = 'Hoy amaneciste agotado. Te dejé misiones cortas para resistir mejor.';
     else if (pm) frase = pm.titulo + '. ' + pm.texto.replace(/^Reto:\s*/, '').replace(/^./, c => c.toUpperCase());
-    else if (sinCopia && reg) frase = 'Hagamos una copia de tus datos fuera del celular: toca 📦 abajo.';
+    else if (sinCopia && reg) frase = 'Hagamos una copia de tus datos fuera del celular: Perfil → Datos → Copias.';
     const icono = (id, emo, txt, punto) => '<button class="ico" id="' + id + '" aria-label="' + txt + '"><span aria-hidden="true">' + emo + '</span><small>' + txt + '</small>' + (punto ? '<i class="badge"></i>' : '') + '</button>';
     render(
-      '<div class="top"><span class="brand"><i aria-hidden="true"></i>Hola, ' + esc(D.perfil.apodo) + '</span>' +
-        '<span class="row" style="gap:6px"><button class="chip gold" id="racha" aria-label="Racha: ' + ra.dias + ' días">🔥 ' + ra.dias + (D.racha.pausa ? ' ⏸️' : '') + '</button>' +
-        '<button class="chip gold" id="gemas" aria-label="Fragmentos: ' + D.gemas.fragmentos + '">💠 ' + D.gemas.fragmentos + '</button>' +
-        '<button class="yo" id="perfil" aria-label="Tu perfil">' + esc((D.perfil.apodo || '?').trim().charAt(0).toUpperCase()) + '</button></span></div>' +
+      barraSuperior() +
       (sem ? bloqueAvatar(sem, reg, res, frase)
            : '<div class="panel gemabox"><button class="avatar" id="avatar" aria-label="Gemys">' + avatarSVG({ nivel: C.niveles[0], animo: 'bien', brillos: 0, base: 'normal', adorno: D.gemas.equipado }, 168) + '</button>' +
-             '<p class="burbuja"><span class="quien">Gemys</span>¡Hola! Soy Gemys, tu gema. Registra tu primer día y te muestro en qué nivel empezamos.</p>' + botonNivel() + '</div>') +
+             '<p class="burbuja"><span class="quien">Gemys</span>¡Hola! Soy Gemys, tu gema. Registra tu primer día y te muestro en qué nivel empezamos.</p></div>') +
       misiones +
-      '<div class="spacer"></div><div class="barra">' +
-        '<button class="btn' + (reg ? ' sec' : '') + '" id="reg">' + (reg ? '✓ Editar hoy' : 'Registrar hoy') + '</button>' +
-        icono('rev', '🗓️', 'Revisión', revPend) + icono('dat', '📦', 'Datos', sinCopia) + icono('ayu', '🛟', 'Ayuda', false) + '</div>');
+      '<div class="spacer"></div><button class="btn btn3d' + (reg ? ' sec' : '') + '" id="reg">' + (reg ? '✓ EDITAR HOY' : 'REGISTRAR HOY') + '</button>' +
+      navInferior('inicio'));
     app.firstElementChild.classList.add('home');
     on('#reg', 'click', () => registro(reg));
-    on('#rev', 'click', () => revision());
-    on('#dat', 'click', datos);
-    on('#ayu', 'click', () => ayuda(inicio));
     on('#avatar', 'click', e => { const b = e.currentTarget; b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop'); });
-    on('#racha', 'click', () => calendario());
-    on('#gemas', 'click', tienda);
-    on('#nivel', 'click', resumen);
-    on('#perfil', 'click', perfil);
+    enlazarBarras(inicio);
     enlazarMisiones(inicio);
     if (history.state && history.state.logemys) history.back();   // el inicio no deja entradas de más en el historial
     revisarNivel();
@@ -825,7 +843,7 @@
     const puedeEscudo = G.fragmentos >= P.costo_escudo && D.racha.escudos < PR.max_escudos;
     const nAd = (C.progreso.desbloqueos.find(d => d.id === 'adornos') || {}).nivel;
     render(
-      '<div class="top"><button class="back" id="back" aria-label="Volver">←</button>' + brand() + '<span class="chip gold">💠 ' + G.fragmentos + '</span></div>' +
+      barraSuperior() +
       '<h2>Tienda</h2><p class="small muted">Los fragmentos se ganan con misiones. No suben el puntaje: son para Gemys y tu racha.</p>' +
       '<div class="panel"><div class="row between"><p class="small"><b>🛡️ Escudo para tu racha</b><br><span class="muted">Tienes ' + D.racha.escudos + ' de ' + PR.max_escudos + ' · cuesta ' + P.costo_escudo + ' 💠</span></p>' +
         '<button class="pill' + (puedeEscudo ? '' : ' off') + '" id="esc">Canjear</button></div></div>' +
@@ -834,8 +852,8 @@
         const tiene = G.adornos.includes(a.id), usa = G.equipado === a.id;
         return '<button type="button" class="carta" data-ad="' + a.id + '" aria-pressed="' + usa + '"><span class="t">' + esc(a.nombre) + '</span><span class="tiny">' +
           (usa ? 'En uso · toca para quitar' : tiene ? 'Toca para usar' : a.costo + ' 💠') + '</span></button>';
-      }).join('') + '</div>' : '<div class="vacio">🔒 Los adornos se abren en el nivel ' + nAd + '.</div>'));
-    on('#back', 'click', inicio);
+      }).join('') + '</div>' : '<div class="vacio">🔒 Los adornos se abren en el nivel ' + nAd + '.</div>') + '<div class="spacer"></div>' + navInferior('tienda'));
+    enlazarBarras(tienda); setAtras(inicio);
     on('#esc', 'click', () => {
       if (D.racha.escudos >= PR.max_escudos) return toast('Ya tienes el máximo de escudos');
       if (G.fragmentos < P.costo_escudo) return toast('Te faltan ' + (P.costo_escudo - G.fragmentos) + ' 💠');
@@ -867,8 +885,10 @@
     const secciones = {
       tu: () => sem ? (dimSel ? bloqueDimension(sem, dimSel, habs) : bloqueDimensiones(sem)) : '<div class="vacio">Registra tu primer día para ver tus dimensiones.</div>',
       datos: () =>
-        '<div class="seg"><button class="' + (subDatos === 'info' ? 'on' : '') + '" data-sub="info">Información</button><button class="' + (subDatos === 'salud' ? 'on' : '') + '" data-sub="salud">Datos de salud</button></div>' +
-        (subDatos === 'salud' ? bloqueDatosPersonales(dp) + bloqueRutas() :
+        '<div class="seg tres"><button class="' + (subDatos === 'info' ? 'on' : '') + '" data-sub="info">Información</button><button class="' + (subDatos === 'salud' ? 'on' : '') + '" data-sub="salud">Salud</button><button class="' + (subDatos === 'copias' ? 'on' : '') + '" data-sub="copias">Copias</button></div>' +
+        (subDatos === 'copias' ? '<div class="panel stack" style="gap:8px"><p class="small"><b>📦 Copias y exportación</b></p><p class="small muted">Tus datos se guardan solos en este celular. Aquí sacas una copia fuera del celular o envías tu CSV.' +
+          (D.exportado ? ' Última copia: ' + esc(fechaLarga(D.exportado)) + '.' : ' Aún no has hecho una copia.') + '</p><button class="btn btn3d" id="abrir-datos">Abrir copias y CSV</button></div>' :
+        subDatos === 'salud' ? bloqueDatosPersonales(dp) + bloqueRutas() :
         '<div class="panel stack" style="gap:8px">' +
           '<label class="small">Nombre o apodo<input type="text" id="apodo" maxlength="20" value="' + esc(p.apodo) + '"></label>' +
           '<p class="small">Tu meta ahora</p><div class="chk-ops">' + rutas.map(r => '<button class="pill sm2' + (p.ruta_proposito === r[0] ? ' sel' : '') + '" data-ruta="' + r[0] + '">' + r[1] + '</button>').join('') + '</div>' +
@@ -899,19 +919,22 @@
     const tabs = [['tu', '🧭', 'Dimensiones'], ['datos', '✏️', 'Datos'], ['coleccion', '💎', 'Colección'], ['vinculos', '🛟', 'Mi red']];
     if (!secciones[tabPerfil]) tabPerfil = 'tu';
     render(
-      '<div class="top"><button class="back" id="back" aria-label="Volver">←</button>' + brand() + '<span class="chip gold">Nivel ' + nv.n + '</span></div>' +
+      barraSuperior() +
       '<div class="panel perfil-top"><div class="avatar">' + avatarSVG(st, 64) + '</div><div><h2>' + esc(p.apodo) + '</h2><p class="small muted">Código ' + esc(p.id_probador) + ' · ' + nv.xp + ' XP</p></div></div>' +
+      '<nav class="tabs-top" aria-label="Secciones del perfil">' + tabs.map(t => '<button class="tab' + (t[0] === tabPerfil ? ' on' : '') + '" data-tab="' + t[0] + '" aria-current="' + (t[0] === tabPerfil) + '"><span aria-hidden="true">' + t[1] + '</span><small>' + t[2] + '</small></button>').join('') + '</nav>' +
       '<div class="perfil-cuerpo">' + secciones[tabPerfil]() + '</div>' +
-      '<nav class="tabs" aria-label="Secciones del perfil">' + tabs.map(t => '<button class="tab' + (t[0] === tabPerfil ? ' on' : '') + '" data-tab="' + t[0] + '" aria-current="' + (t[0] === tabPerfil) + '"><span aria-hidden="true">' + t[1] + '</span><small>' + t[2] + '</small></button>').join('') + '</nav>');
+      '<div class="spacer"></div>' + navInferior('perfil'));
     app.firstElementChild.classList.add('con-tabs');
+    enlazarBarras(perfil);
     on('[data-tab]', 'click', e => { dimSel = null; perfil(e.currentTarget.dataset.tab); });
     on('[data-dim]', 'click', e => { dimSel = e.currentTarget.dataset.dim; perfil('tu'); });
     on('#dimback', 'click', () => { dimSel = null; perfil('tu'); });
     on('[data-sub]', 'click', e => { subDatos = e.currentTarget.dataset.sub; perfil(); });
-    on('#back', 'click', () => {
+    on('#abrir-datos', 'click', datos);
+    setAtras(() => {
       if (dimSel) { dimSel = null; return perfil('tu'); }
       if (tabPerfil !== 'tu') { subDatos = 'info'; return perfil('tu'); }
-      inicio();
+      tabPerfil = 'tu'; inicio();
     });
     on('[data-ruta]', 'click', e => { app.querySelectorAll('[data-ruta]').forEach(b => b.classList.toggle('sel', b === e.currentTarget)); });
     on('[data-trab]', 'click', e => { app.querySelectorAll('[data-trab]').forEach(b => b.classList.toggle('sel', b === e.currentTarget)); });
@@ -1329,7 +1352,7 @@
       '<div class="spacer"></div>' +
       '<button class="btn dan" id="del">Borrar todo</button>' +
       '<p class="tiny" style="text-align:center">Logemys · prototipo · catálogo ' + esc(C.version) + ' · © 2026 Arlington F. Martínez Q.</p>');
-    on('#back', 'click', inicio);
+    on('#back', 'click', () => perfil('datos'));
     on('#csv', 'click', () => { if (!n) return toast('Aún no hay registros'); compartir(nombreArchivo('', 'csv'), csvDiario(), 'text/csv'); });
     on('#csvs', 'click', () => { if (!D.semanas.length) return toast('Aún no hay semanas calculadas'); compartir(nombreArchivo('_semanal', 'csv'), csvSemanal(), 'text/csv'); });
     on('#json', 'click', () => compartir(nombreArchivo('_copia', 'json'), JSON.stringify(D), 'application/json'));
