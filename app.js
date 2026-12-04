@@ -1,4 +1,4 @@
-/* Logemys · prototipo v1 · © 2026 Arlington Fernando Martínez Quintero. Todos los derechos reservados. */
+/* Logemys · prototipo 0.0.5 · © 2026 Arlington Fernando Martínez Quintero. Todos los derechos reservados. */
 'use strict';
 (function () {
   const KEY = 'logemys.v1';
@@ -301,8 +301,8 @@
   // Misiones dinámicas: solo se ve la de la franja actual; las anteriores sin marcar vencen y quedan registradas.
   function misionesVisibles() {
     const f = hoy(), fr = franjaActual().id, todas = D.misiones.filter(x => x.fecha === f);
-    const vis = todas.filter(x => x.franja === fr);
-    return { vis, hechas: todas.filter(x => x.hecha && x.franja !== fr).length + D.rutinas.filter(r => r.fecha === f && r.hecha && r.franja !== fr).length };
+    const vis = todas.filter(x => x.franja === fr && !x.hecha);
+    return { vis, hechas: todas.filter(x => x.hecha).length + D.rutinas.filter(r => r.fecha === f && r.hecha).length };
   }
   const vencida = x => !x.hecha && (x.fecha < hoy() || idxFranja(x.franja) < idxFranja(franjaActual().id));
   const rutinaDef = id => (C.rutinas || []).find(r => r.id === id) || {};
@@ -383,6 +383,10 @@
       D.libres.filter(l => enSemana(l) && l.tags.includes(met.tag) && !l.cumplio).length;
     return 0;
   }
+  function siguientePaso() {
+    const pend = pasosTutorial().filter(p => !p.hecho), manana = horaActual() >= 5 && horaActual() < C.checkin.hasta;
+    return pend.find(p => p.id !== 'checkin' || manana) || pend[0];
+  }
   function pasosTutorial() {
     const def = C.misiones_principales.find(x => x.id === 'MP-INI'), v = D.visto || {};
     const hecho = { registro: D.registros.length > 0, checkin: D.checkins.length > 0, mision: D.misiones.some(m => m.hecha), extra: D.libres.length > 0,
@@ -443,20 +447,25 @@
     let n = 1; while (n < max && xp >= umbralNivel(n + 1)) n++;
     return { n, xp, desde: umbralNivel(n), hasta: n >= max ? Math.max(xp, umbralNivel(n)) + 1 : umbralNivel(n + 1), max: n >= max };
   }
-  // Habilidades: suben con las misiones (secundarias y extra) de su tipo.
+  // Habilidades: cada dimensión tiene habilidades base y otras que se habilitan con datos del perfil.
+  // Suben con misiones, misiones extra, rutinas y cartas del registro diario.
+  const habilitada = h => !h.desbloqueo || (h.desbloqueo.valores || []).includes((D.perfil || {})[h.desbloqueo.perfil]);
   function habilidades() {
-    const H = C.progreso.habilidad, tags = [];
-    D.misiones.filter(m => m.hecha && !m.por_libre).forEach(m => tags.push(misionPorId(m.id).tag));
-    D.libres.forEach(l => l.tags.forEach(t => tags.push(t)));
-    D.rutinas.filter(r => r.hecha).forEach(r => tags.push(rutinaDef(r.id).tag));
+    const H = C.progreso.habilidad;
     return C.habilidades.map(h => {
-      const xp = tags.filter(t => h.tags.includes(t)).length * H.xp_por_mision;
+      const F = h.fuentes || {}, tags = F.tags || [], mis = F.misiones || [], lib = F.libres || [], car = F.cartas || [];
+      let xp = 0;
+      D.misiones.filter(m => m.hecha && !m.por_libre).forEach(m => { if (mis.includes(m.id) || tags.includes(misionPorId(m.id).tag)) xp += H.xp_por_mision; });
+      D.libres.forEach(l => { if (l.cats.some(c2 => lib.includes(c2)) || l.tags.some(t => tags.includes(t))) xp += H.xp_por_mision; });
+      D.rutinas.filter(r => r.hecha).forEach(r => { if (tags.includes(rutinaDef(r.id).tag)) xp += rutinaDef(r.id).xp || 0; });
+      D.registros.forEach(r => car.forEach(c2 => { if (tiene(r, c2)) xp += H.xp_por_carta; }));
       let n = 1; while (n < H.max && xp >= H.base / 2 * (n + 1) * n) n++;
       const desde = H.base / 2 * n * (n - 1), hasta = H.base / 2 * (n + 1) * n;
-      return Object.assign({}, h, { xp, n, pct: n >= H.max ? 100 : Math.round(100 * (xp - desde) / (hasta - desde)) });
+      return Object.assign({}, h, { xp, n, abierta: habilitada(h), pct: n >= H.max ? 100 : Math.round(100 * (xp - desde) / (hasta - desde)) });
     });
   }
-  const habilidadDeTag = tag => C.habilidades.find(h => h.tags.includes(tag));
+  // Habilidad que sube una misión (para mostrar su emoji junto a la misión).
+  const habilidadDeMision = d => C.habilidades.find(h => habilitada(h) && h.fuentes && ((h.fuentes.misiones || []).includes(d.id) || (h.fuentes.tags || []).includes(d.tag)));
   const desbloqueado = id => { const d = C.progreso.desbloqueos.find(x => x.id === id); return !!d && d.activo && nivelXP(xpTotal()).n >= d.nivel; };
   // Si el nivel subió desde la última vez, avisa una sola vez.
   function revisarNivel() {
@@ -478,7 +487,7 @@
     const chk = checkinDe(f), pedirChk = !chk && horaActual() >= 5 && horaActual() < C.checkin.hasta && !D.checkin_omitido.includes(f);
     let html = '<button class="panel mpcard" id="mp"><span class="row between"><span class="small gold-t">💎 Misión de la semana</span><span class="tiny">' + (mp.completada ? '✓ Cumplida' : prog + '/' + mp.meta) + '</span></span>' +
       '<b>' + esc(principalDef(mp).titulo) + '</b><span class="barra-p"><i style="width:' + pct + '%"></i></span>' +
-      '<small>' + esc(principalDef(mp).meta.tipo === 'tutorial' && !mp.completada ? 'Siguiente: ' + ((pasosTutorial().find(p => !p.hecho) || {}).texto || '') : textoPrincipal(mp)) + '</small></button>';
+      '<small>' + esc(principalDef(mp).meta.tipo === 'tutorial' && !mp.completada ? 'Siguiente: ' + (siguientePaso() || {}).texto : textoPrincipal(mp)) + '</small></button>';
     if (pedirChk) {
       html += '<div class="panel chk"><p class="small"><b>' + esc(C.checkin.titulo) + '</b> <span class="tiny">· opcional</span></p><div class="chk-ops">' +
         C.checkin.opciones.map(o => '<button class="pill sm2" data-chk="' + o.estado + '">' + o.emoji + ' ' + esc(o.texto) + '</button>').join('') +
@@ -489,17 +498,17 @@
         const d = misionPorId(m.id), puede = !m.hecha && (m.opciones || []).length > 1;
         html += '<div class="panel sec-card' + (m.hecha ? ' ok' : '') + '"><div class="sec"><span class="e" aria-hidden="true">' + esc(d.emoji || '💠') + '</span>' +
           '<span class="t">' + esc(conDestino(d.texto)) + '<small><b class="xp">+' + xpMision(d) + ' XP</b>' + (d.ruta ? ' ' + esc(rutaDef(d.ruta).emoji) : '') + ' · +' + PM().fragmentos_por_mision + ' 💠' +
-          (habilidadDeTag(d.tag) ? ' <span title="' + esc(habilidadDeTag(d.tag).nombre) + '">' + habilidadDeTag(d.tag).emoji + '↑</span>' : '') +
+          (habilidadDeMision(d) ? ' <span title="' + esc(habilidadDeMision(d).nombre) + '">' + habilidadDeMision(d).emoji + '↑</span>' : '') +
           (puede ? ' · <button class="link-in" data-swap="' + m.franja + '">Otra</button>' : '') + '</small></span>' +
           '<button class="pill sm' + (m.hecha ? ' hecho' : '') + '" data-m="' + m.franja + '">' + (m.hecha ? '✓' : 'Hecha') + '</button></div></div>';
       });
-      if (rut) {
+      if (rut && !rut.hecha) {
         const rd = rutinaDef(rut.id);
         html += '<div class="panel sec-card rut' + (rut.hecha ? ' ok' : '') + '"><div class="sec"><span class="e" aria-hidden="true">' + esc(rd.emoji) + '</span>' +
           '<span class="t">' + esc(rd.texto) + '<small><b class="xp">+' + rd.xp + ' XP</b> · rutina</small></span>' +
           '<button class="pill sm' + (rut.hecha ? ' hecho' : '') + '" data-rut="' + rut.id + '">' + (rut.hecha ? '✓' : 'Sí') + '</button></div></div>';
       }
-      if (!mv.vis.length && !rut) html += '<p class="tiny">Registra tu primer día para recibir misiones.</p>';
+      if (!mv.vis.length && (!rut || rut.hecha)) html += '<div class="panel sec-card al-dia"><div class="sec"><span class="e">✨</span><span class="t">Por ahora estás al día.<small>Si hiciste algo más, cuéntalo con «Hice algo extra».</small></span></div></div>';
       const extras = D.libres.filter(l => l.fecha === f).length;
       html += '<div class="row between prox"><span class="tiny">' + (mv.hechas ? '✓ ' + mv.hechas + (mv.hechas === 1 ? ' hecha' : ' hechas') + ' hoy' : '') +
         (extras ? (mv.hechas ? ' · ' : '') + '⭐ ' + extras + (extras === 1 ? ' extra' : ' extras') : '') + '</span>' +
@@ -510,13 +519,14 @@
   function enlazarMisiones(rehacer) {
     const f = hoy();
     app.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => {
-      const m = D.misiones.find(x => x.fecha === f && x.franja === b.dataset.m); if (!m) return;
-      marcarMision(m); if (m.hecha) { const h = habilidadDeTag(misionPorId(m.id).tag); toast('+' + xpMision(misionPorId(m.id)) + ' XP · +' + PM().fragmentos_por_mision + ' 💠' + (h ? ' · ' + h.nombre : '')); } rehacer(); revisarNivel();
+      const m = D.misiones.find(x => x.fecha === f && x.franja === b.dataset.m); if (!m || m.hecha) return;
+      marcarMision(m); if (m.hecha) { const h = habilidadDeMision(misionPorId(m.id)); toast('+' + xpMision(misionPorId(m.id)) + ' XP · +' + PM().fragmentos_por_mision + ' 💠' + (h ? ' · ' + h.nombre : '')); } rehacer(); revisarNivel();
     }));
     app.querySelectorAll('[data-rut]').forEach(b => b.addEventListener('click', () => {
       const r = D.rutinas.find(x => x.fecha === f && x.id === b.dataset.rut); if (!r) return;
-      if (!r.hecha && rutinaDef(r.id).tag === 'comida' && C.comida_rapida) return comidaRapida(r, rehacer);
-      r.hecha = !r.hecha; if (!r.hecha) delete r.detalle; save(); if (r.hecha) toast('+' + rutinaDef(r.id).xp + ' XP'); rehacer(); revisarNivel();
+      if (r.hecha) return;
+      if (rutinaDef(r.id).tag === 'comida' && C.comida_rapida) return comidaRapida(r, rehacer);
+      r.hecha = true; save(); toast('✓ Listo · +' + rutinaDef(r.id).xp + ' XP'); rehacer(); revisarNivel();
     }));
     app.querySelectorAll('[data-swap]').forEach(b => b.addEventListener('click', () => {
       const m = D.misiones.find(x => x.fecha === f && x.franja === b.dataset.swap); if (m) { cambiarMision(m); rehacer(); }
@@ -666,8 +676,12 @@
   const brand = () => '<span class="brand"><i aria-hidden="true"></i>Logemys</span>';
   const prog = (i, n) => '<div class="prog" aria-label="Paso ' + (i + 1) + ' de ' + n + '">' + Array.from({ length: n }, (_, k) => '<span class="' + (k <= i ? 'on' : '') + '"></span>').join('') + '</div>';
   const cara = v => v == null ? '·' : v >= 0.8 ? '😄' : v >= 0.6 ? '🙂' : v >= 0.4 ? '😐' : '😟';
-  function render(html) { app.innerHTML = '<div class="stack fade" style="flex:1">' + html + '</div>'; window.scrollTo(0, 0); }
-  function on(sel, ev, fn) { app.querySelectorAll(sel).forEach(el => el.addEventListener(ev, fn)); }
+  function render(html) { atras = null; app.innerHTML = '<div class="stack fade" style="flex:1">' + html + '</div>'; window.scrollTo(0, 0); }
+  let atras = null;
+  function on(sel, ev, fn) {
+    app.querySelectorAll(sel).forEach(el => el.addEventListener(ev, fn));
+    if (sel === '#back' && ev === 'click') { atras = fn; if (!(history.state && history.state.logemys)) history.pushState({ logemys: 1 }, ''); }
+  }
 
   /* ---------- pantalla 0: bienvenida ---------- */
   function bienvenida() {
@@ -799,6 +813,7 @@
     on('#nivel', 'click', resumen);
     on('#perfil', 'click', perfil);
     enlazarMisiones(inicio);
+    if (history.state && history.state.logemys) history.back();   // el inicio no deja entradas de más en el historial
     revisarNivel();
   }
 
@@ -859,6 +874,9 @@
           '<p class="small">Tu meta ahora</p><div class="chk-ops">' + rutas.map(r => '<button class="pill sm2' + (p.ruta_proposito === r[0] ? ' sel' : '') + '" data-ruta="' + r[0] + '">' + r[1] + '</button>').join('') + '</div>' +
           '<label class="small">Tu destino (opcional)<input type="text" id="destino" maxlength="60" placeholder="Terminar mi carrera" value="' + esc(p.destino || '') + '"></label>' +
           '<label class="small">Número de tu persona SOS (opcional)<input type="tel" id="sostel" inputmode="tel" value="' + esc(p.sos_tel || '') + '"></label>' +
+          '<p class="small">Tu situación laboral</p><div class="chk-ops dos">' + C.perfil.laboral.trabajo.map(o => '<button class="pill sm2' + (p.trabajo === o[0] ? ' sel' : '') + '" data-trab="' + o[0] + '">' + o[1] + '</button>').join('') + '</div>' +
+          '<p class="small">¿Tienes proyectos propios (emprendimiento, negocio, proyecto personal)?</p><div class="chk-ops dos">' + C.perfil.laboral.proyectos.map(o => '<button class="pill sm2' + (p.proyectos === o[0] ? ' sel' : '') + '" data-proy="' + o[0] + '">' + o[1] + '</button>').join('') + '</div>' +
+          '<p class="tiny">Esto habilita habilidades como Trabajo, Compañeros de trabajo y Proyectos propios.</p>' +
           '<p class="tiny">Tu código de probador no cambia aunque cambies tu nombre.</p>' +
           '<button class="btn" id="guardar" style="min-height:46px">Guardar cambios</button></div>'),
       coleccion: () =>
@@ -878,7 +896,7 @@
           pv.cartas.map(id => { const e = estadoCarta(id); return '<div class="panel vcard v-' + e + '"><span class="e">' + IDX[id].card.emoji + '</span><b>' + esc(IDX[id].card.texto) + '</b><small>' + icoEstado[e] + '</small></div>'; }).join('') + '</div>' +
         '<p class="tiny">Según tus cartas de los últimos 7 días. No tener pareja no resta.</p>'
     };
-    const tabs = [['tu', '🧭', 'Dimensiones'], ['datos', '✏️', 'Datos'], ['coleccion', '💎', 'Colección'], ['vinculos', '🤝', 'Vínculos']];
+    const tabs = [['tu', '🧭', 'Dimensiones'], ['datos', '✏️', 'Datos'], ['coleccion', '💎', 'Colección'], ['vinculos', '🛟', 'Mi red']];
     if (!secciones[tabPerfil]) tabPerfil = 'tu';
     render(
       '<div class="top"><button class="back" id="back" aria-label="Volver">←</button>' + brand() + '<span class="chip gold">Nivel ' + nv.n + '</span></div>' +
@@ -890,8 +908,14 @@
     on('[data-dim]', 'click', e => { dimSel = e.currentTarget.dataset.dim; perfil('tu'); });
     on('#dimback', 'click', () => { dimSel = null; perfil('tu'); });
     on('[data-sub]', 'click', e => { subDatos = e.currentTarget.dataset.sub; perfil(); });
-    on('#back', 'click', () => { tabPerfil = 'tu'; dimSel = null; inicio(); });
+    on('#back', 'click', () => {
+      if (dimSel) { dimSel = null; return perfil('tu'); }
+      if (tabPerfil !== 'tu') { subDatos = 'info'; return perfil('tu'); }
+      inicio();
+    });
     on('[data-ruta]', 'click', e => { app.querySelectorAll('[data-ruta]').forEach(b => b.classList.toggle('sel', b === e.currentTarget)); });
+    on('[data-trab]', 'click', e => { app.querySelectorAll('[data-trab]').forEach(b => b.classList.toggle('sel', b === e.currentTarget)); });
+    on('[data-proy]', 'click', e => { app.querySelectorAll('[data-proy]').forEach(b => b.classList.toggle('sel', b === e.currentTarget)); });
     on('#guardar', 'click', () => {
       const ap = document.getElementById('apodo').value.trim();
       if (!ap) return toast('Escribe un nombre o apodo');
@@ -899,6 +923,8 @@
       p.apodo = ap; p.destino = document.getElementById('destino').value.trim(); p.sos_tel = document.getElementById('sostel').value.trim();
       if (p.sos_tel) p.sos = true;
       if (sel) p.ruta_proposito = sel.dataset.ruta;
+      const tr = app.querySelector('[data-trab].sel'), py = app.querySelector('[data-proy].sel');
+      if (tr) p.trabajo = tr.dataset.trab; if (py) p.proyectos = py.dataset.proy;
       save(); toast('Cambios guardados'); perfil();
     });
     on('#guardardp', 'click', () => {
@@ -992,9 +1018,10 @@
         '<span class="barra-p" style="margin-top:8px"><i style="width:' + Math.round(v * 100) + '%"></i></span><p class="tiny" style="margin-top:4px">' + Math.round(v * 100) + '% esta semana</p></div></div>' +
       (rutas.length ? rutas.map(r => '<div class="panel gold small">' + esc(r.emoji + ' Ruta activa: ' + r.nombre) + '</div>').join('') : '') +
       bloqueAprendizajes(id) +
-      '<p class="lab">Habilidades de ' + esc(d.nombre) + '</p><div class="grid2">' + hs.map(h =>
+      '<p class="lab">Habilidades de ' + esc(d.nombre) + '</p><div class="grid2">' + hs.map(h => h.abierta ?
         '<div class="panel hcard"><span class="row between"><span class="e">' + h.emoji + '</span><span class="tiny">Nv ' + h.n + '</span></span><b>' + esc(h.nombre) + '</b>' +
-        '<span class="barra-p"><i style="width:' + h.pct + '%"></i></span><small>' + h.xp + ' XP</small></div>').join('') + '</div>' +
+        '<span class="barra-p"><i style="width:' + h.pct + '%"></i></span><small>' + h.xp + ' XP</small></div>'
+        : '<div class="panel hcard bloq"><span class="row between"><span class="e">' + h.emoji + '</span><span class="tiny">🔒</span></span><b>' + esc(h.nombre) + '</b><small>' + esc(h.desbloqueo.texto) + '</small></div>').join('') + '</div>' +
       '<p class="tiny">Suben con las misiones del día, las rutinas y las misiones extra de su tipo.</p>';
   }
 
@@ -1041,7 +1068,7 @@
     render(
       '<div class="top"><button class="back" id="back" aria-label="Volver">←</button>' + brand() + '<span></span></div>' +
       '<h2>¿Qué hiciste?</h2><p class="small muted">Cuenta como misión aunque no estuviera propuesta. Elige hasta ' + L.max_categorias + '.</p>' +
-      '<div class="mazo" id="cats">' + L.categorias.map(c => carta(c, false, ' sit')).join('') + '</div>' +
+      '<div class="mazo" id="cats">' + L.categorias.filter(c => !c.requiere || c.requiere.valores.includes((D.perfil || {})[c.requiere.perfil])).map(c => carta(c, false, ' sit')).join('') + '</div>' +
       '<p class="lab">Cuéntalo en pocas palabras (opcional)</p><input type="text" id="nota" maxlength="80" placeholder="Partida de ping pong con un compañero, 20 min">' +
       '<p class="err" id="err"></p><div class="spacer"></div><button class="btn" id="ok">Guardar misión</button>');
     on('#back', 'click', () => volver());
@@ -1365,6 +1392,8 @@
     if (D && D.perfil) { migrar(D); inicio(); } else { D = null; bienvenida(); }
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+  // Atrás del sistema: si la pantalla tiene flecha, hace lo mismo; en el inicio, sale de la app.
+  window.addEventListener('popstate', () => { if (atras) atras(); });
   window.addEventListener('pageshow', e => { if (e.persisted && D && D.perfil && !tmp) inicio(); });
   arrancar();
 })();

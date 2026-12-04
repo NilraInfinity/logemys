@@ -1,5 +1,5 @@
 {
-  "version": "1.5.3",
+  "version": "0.0.5",
   "parametros": {
     "umbral_patron": 3,
     "patrimonio": 500,
@@ -2706,6 +2706,40 @@
         "emoji": "🤲",
         "tag": "ayuda",
         "dimension": "V"
+      },
+      {
+        "id": "LIB-FAM",
+        "texto": "Compartí en familia",
+        "emoji": "👨‍👩‍👧",
+        "tag": "contacto",
+        "dimension": "V"
+      },
+      {
+        "id": "LIB-TRB",
+        "texto": "Algo bueno con compañeros de trabajo",
+        "emoji": "🧑‍💼",
+        "tag": "contacto",
+        "dimension": "V",
+        "requiere": {
+          "perfil": "trabajo",
+          "valores": [
+            "empleado",
+            "independiente"
+          ]
+        }
+      },
+      {
+        "id": "LIB-PRY",
+        "texto": "Avancé en mi proyecto propio",
+        "emoji": "🚀",
+        "tag": "meta",
+        "dimension": "E",
+        "requiere": {
+          "perfil": "proyectos",
+          "valores": [
+            "si"
+          ]
+        }
       }
     ]
   },
@@ -2767,6 +2801,7 @@
     "nivel_max": 50,
     "habilidad": {
       "xp_por_mision": 5,
+      "xp_por_carta": 2,
       "base": 20,
       "max": 10
     }
@@ -2776,85 +2811,304 @@
       "id": "descanso",
       "nombre": "Descanso",
       "emoji": "😴",
-      "tags": [
-        "descanso"
-      ],
-      "dimension": "S"
+      "dimension": "S",
+      "fuentes": {
+        "tags": [
+          "descanso"
+        ],
+        "cartas": [
+          "SAL-SUE-P3"
+        ]
+      }
     },
     {
       "id": "energia",
       "nombre": "Energía física",
       "emoji": "🏃",
-      "tags": [
-        "movimiento"
-      ],
-      "dimension": "S"
+      "dimension": "S",
+      "fuentes": {
+        "tags": [
+          "movimiento"
+        ],
+        "cartas": [
+          "SAL-ACT-P3"
+        ]
+      }
     },
     {
       "id": "nutricion",
       "nombre": "Nutrición",
       "emoji": "🥗",
-      "tags": [
-        "comida",
-        "consulta"
-      ],
-      "dimension": "S"
+      "dimension": "S",
+      "fuentes": {
+        "tags": [
+          "comida",
+          "consulta"
+        ],
+        "cartas": [
+          "SAL-COM-P1"
+        ]
+      }
     },
     {
       "id": "calma",
       "nombre": "Calma",
       "emoji": "🌿",
-      "tags": [
-        "pausa"
-      ],
-      "dimension": "S"
-    },
-    {
-      "id": "vinculos",
-      "nombre": "Vínculos",
-      "emoji": "🤝",
-      "tags": [
-        "contacto",
-        "ayuda"
-      ],
-      "dimension": "V"
-    },
-    {
-      "id": "finanzas",
-      "nombre": "Finanzas",
-      "emoji": "🧾",
-      "tags": [
-        "ahorro"
-      ],
-      "dimension": "E"
-    },
-    {
-      "id": "enfoque",
-      "nombre": "Enfoque",
-      "emoji": "🧭",
-      "tags": [
-        "meta",
-        "orden"
-      ],
-      "dimension": "P"
-    },
-    {
-      "id": "aprendizaje",
-      "nombre": "Aprendizaje",
-      "emoji": "📖",
-      "tags": [
-        "aprender"
-      ],
-      "dimension": "P"
+      "dimension": "S",
+      "fuentes": {
+        "tags": [
+          "pausa"
+        ],
+        "cartas": [
+          "SAL-ANI-P1"
+        ]
+      }
     },
     {
       "id": "desconexion",
       "nombre": "Desconexión",
       "emoji": "📵",
-      "tags": [
-        "pantalla"
-      ],
-      "dimension": "S"
+      "dimension": "S",
+      "fuentes": {
+        "tags": [
+          "pantalla"
+        ],
+        "cartas": [
+          "SAL-SUE-S10"
+        ]
+      }
+    },
+    {
+      "id": "comunicacion",
+      "nombre": "Comunicación",
+      "emoji": "🗣️",
+      "dimension": "V",
+      "fuentes": {
+        "tags": [
+          "contacto"
+        ],
+        "cartas": [
+          "VIN-CON-S10",
+          "VIN-CON-S11"
+        ]
+      }
+    },
+    {
+      "id": "escucha",
+      "nombre": "Escucha",
+      "emoji": "👂",
+      "dimension": "V",
+      "fuentes": {
+        "tags": [
+          "ayuda"
+        ],
+        "cartas": [
+          "VIN-CON-S12",
+          "VIN-CON-S13"
+        ]
+      }
+    },
+    {
+      "id": "familia",
+      "nombre": "Familia",
+      "emoji": "👨‍👩‍👧",
+      "dimension": "V",
+      "fuentes": {
+        "cartas": [
+          "VIN-CON-S6"
+        ],
+        "libres": [
+          "LIB-FAM"
+        ]
+      }
+    },
+    {
+      "id": "amistades",
+      "nombre": "Amistades",
+      "emoji": "🙌",
+      "dimension": "V",
+      "fuentes": {
+        "cartas": [
+          "VIN-CON-S8"
+        ]
+      }
+    },
+    {
+      "id": "afectos",
+      "nombre": "Afectos y pareja",
+      "emoji": "💞",
+      "dimension": "V",
+      "fuentes": {
+        "cartas": [
+          "VIN-CON-S7"
+        ]
+      }
+    },
+    {
+      "id": "comunidad",
+      "nombre": "Comunidad",
+      "emoji": "🏘️",
+      "dimension": "V",
+      "fuentes": {
+        "cartas": [
+          "VIN-CON-S9"
+        ]
+      }
+    },
+    {
+      "id": "companeros",
+      "nombre": "Compañeros de trabajo",
+      "emoji": "🧑‍💼",
+      "dimension": "V",
+      "fuentes": {
+        "libres": [
+          "LIB-TRB"
+        ]
+      },
+      "desbloqueo": {
+        "perfil": "trabajo",
+        "valores": [
+          "empleado",
+          "independiente"
+        ],
+        "texto": "Se habilita si trabajas (Perfil → Datos)"
+      }
+    },
+    {
+      "id": "presupuesto",
+      "nombre": "Presupuesto",
+      "emoji": "📊",
+      "dimension": "E",
+      "fuentes": {
+        "misiones": [
+          "RET-ESB-01",
+          "RET-ESB-04",
+          "RET-ESB-05",
+          "SEC-T-07",
+          "SEC-N-04",
+          "SEC-C-05",
+          "RET-ANI-03"
+        ],
+        "libres": [
+          "LIB-DIN"
+        ]
+      }
+    },
+    {
+      "id": "ahorro",
+      "nombre": "Ahorro",
+      "emoji": "🐷",
+      "dimension": "E",
+      "fuentes": {
+        "misiones": [
+          "RET-ESB-03",
+          "SEC-C-02"
+        ]
+      }
+    },
+    {
+      "id": "deudas",
+      "nombre": "Manejo de deudas",
+      "emoji": "🧾",
+      "dimension": "E",
+      "fuentes": {
+        "misiones": [
+          "RET-ESB-02"
+        ]
+      }
+    },
+    {
+      "id": "trabajo",
+      "nombre": "Trabajo",
+      "emoji": "💼",
+      "dimension": "E",
+      "fuentes": {
+        "misiones": [
+          "RET-ANI-02",
+          "SEC-T-03"
+        ],
+        "libres": [
+          "LIB-TRB"
+        ]
+      },
+      "desbloqueo": {
+        "perfil": "trabajo",
+        "valores": [
+          "empleado",
+          "independiente"
+        ],
+        "texto": "Se habilita si trabajas (Perfil → Datos)"
+      }
+    },
+    {
+      "id": "proyectos",
+      "nombre": "Proyectos propios",
+      "emoji": "🚀",
+      "dimension": "E",
+      "fuentes": {
+        "libres": [
+          "LIB-PRY"
+        ]
+      },
+      "desbloqueo": {
+        "perfil": "proyectos",
+        "valores": [
+          "si"
+        ],
+        "texto": "Se habilita si tienes proyectos propios (Perfil → Datos)"
+      }
+    },
+    {
+      "id": "enfoque",
+      "nombre": "Enfoque",
+      "emoji": "🧭",
+      "dimension": "P",
+      "fuentes": {
+        "tags": [
+          "meta",
+          "orden"
+        ],
+        "cartas": [
+          "PRO-MET-S12"
+        ]
+      }
+    },
+    {
+      "id": "aprendizaje",
+      "nombre": "Aprendizaje",
+      "emoji": "📖",
+      "dimension": "P",
+      "fuentes": {
+        "tags": [
+          "aprender"
+        ],
+        "cartas": [
+          "PRO-MET-S7"
+        ]
+      }
+    },
+    {
+      "id": "constancia",
+      "nombre": "Constancia",
+      "emoji": "🔁",
+      "dimension": "P",
+      "fuentes": {
+        "cartas": [
+          "PRO-MET-P2",
+          "PRO-MET-P3"
+        ]
+      }
+    },
+    {
+      "id": "disfrute",
+      "nombre": "Disfrute",
+      "emoji": "😊",
+      "dimension": "P",
+      "fuentes": {
+        "cartas": [
+          "PRO-MET-S9"
+        ]
+      }
     }
   ],
   "perfil": {
@@ -2910,6 +3164,36 @@
         }
       ],
       "nota": "El IMC es solo una referencia de la OMS para adultos: no mide grasa ni músculo y no es un diagnóstico."
+    },
+    "laboral": {
+      "trabajo": [
+        [
+          "empleado",
+          "💼 Empleado"
+        ],
+        [
+          "independiente",
+          "🧑‍🔧 Independiente"
+        ],
+        [
+          "estudio",
+          "🎓 Estudio"
+        ],
+        [
+          "ninguno",
+          "⏸️ Sin trabajo ahora"
+        ]
+      ],
+      "proyectos": [
+        [
+          "si",
+          "🚀 Sí"
+        ],
+        [
+          "no",
+          "No por ahora"
+        ]
+      ]
     }
   },
   "gemas_especiales": [
