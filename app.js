@@ -222,37 +222,129 @@
 
   // Puerta única para mensajes y retos (v1: motor de reglas; v2: podría usar IA con el mismo contrato).
   function generarMensaje(ctx) { return motorReglas(ctx); }
+
+  // ¿Aplica este reto a la situación actual del usuario?
+  function cumpleReto(rt, regs) {
+    const si = rt.si; if (!si) return true;
+    if (si.carta) return regs.filter(r => tiene(r, si.carta)).length >= si.dias;
+    if (si.revision) { const x = IDX[si.revision]; const r = x ? respuestaRev(x.mazo.id) : null; return !!r && r.id === si.revision; }
+    if (si.sin_revision) return !ultimaRevision();
+    if (si.ruta) return D.perfil.ruta_proposito === si.ruta;
+    return false;
+  }
+  // Aprendizaje: suma si el usuario cumple retos del mismo tipo; resta si este reto no lo ha hecho.
+  function aprendizaje(rt) {
+    const PR = C.parametros.retos, hist = D.retos.filter(r => r.id);
+    const hechos = hist.filter(r => r.cumplido && (r.tag === rt.tag)).length;
+    const ignorados = hist.filter(r => r.id === rt.id && !r.cumplido).length;
+    return Math.min(PR.max_aprendizaje, hechos) - Math.min(PR.max_aprendizaje, ignorados);
+  }
   function motorReglas(ctx) {
-    const res = ctx.resultado, fin = ctx.fecha;
+    const res = ctx.resultado, fin = ctx.fecha, PR = C.parametros.retos;
     const ayer = D.retos.find(r => r.fecha === addDays(fin, -1));
     const regs = ventana(fin, 7);
-    const cumple = rt => !rt.si || regs.filter(r => tiene(r, rt.si.carta)).length >= rt.si.dias;
     const orden = ['S', 'V', 'E', 'P'].sort((a, b) => res[a] - res[b]);
-    let reto = null;
-    for (const d of orden) {
-      let cand = C.retos.filter(rt => rt.dimension === d && cumple(rt) && (!ayer || ayer.id !== rt.id));
-      const cond = cand.filter(rt => rt.si);
-      if (cond.length) cand = cond;
-      if (cand.length) { reto = cand[hash(fin + d) % cand.length]; break; }
-    }
-    const pat = ctx.patrones[0];
-    const m = pat ? C.mensajes_patron[pat] : null;
-    return { titulo: m ? m.titulo : 'Reto de hoy', texto: m ? m.texto : null, reto_id: reto ? reto.id : null };
+    const cand = C.retos.filter(rt => cumpleReto(rt, regs) && (!ayer || ayer.id !== rt.id)).map(rt => ({
+      id: rt.id,
+      puntos: PR.bono_dimension[orden.indexOf(rt.dimension)] + (rt.si ? PR.bono_condicion : 0) + aprendizaje(rt),
+      azar: hash(fin + rt.id)
+    }));
+    cand.sort((x, y) => y.puntos - x.puntos || x.azar - y.azar);
+    const opciones = cand.slice(0, PR.opciones).map(c => c.id);
+    const pat = ctx.patrones[0], m = pat ? C.mensajes_patron[pat] : null;
+    return { titulo: m ? m.titulo : 'Reto de hoy', texto: m ? m.texto : null, reto_id: opciones[0] || null, opciones };
   }
   function retoDeHoy() {
     const f = hoy();
     let r = D.retos.find(x => x.fecha === f);
     if (r) return r;
-    if (!regDe(f) && !D.registros.length) return null;
+    if (!D.registros.length) return null;
     const res = calcular(f) || (D.semanas.length ? D.semanas[D.semanas.length - 1] : null);
     if (!res) return null;
     const msg = generarMensaje({ fecha: f, resultado: res, patrones: patronesActivos(f) });
     if (!msg.reto_id) return null;
-    r = { fecha: f, id: msg.reto_id, cumplido: false };
+    r = { fecha: f, id: msg.reto_id, opciones: msg.opciones, tag: retoPorId(msg.reto_id).tag, cumplido: false, cambios: 0 };
     D.retos.push(r); save();
     return r;
   }
-  const textoReto = id => (C.retos.find(r => r.id === id) || {}).texto || '';
+  function cambiarReto(r) {
+    const ops = r.opciones || [r.id]; if (ops.length < 2) return;
+    r.id = ops[(ops.indexOf(r.id) + 1) % ops.length]; r.tag = retoPorId(r.id).tag; r.cumplido = false; r.cambios = (r.cambios || 0) + 1; save();
+  }
+  const retoPorId = id => C.retos.find(r => r.id === id) || {};
+  function textoReto(id) {
+    const t = retoPorId(id).texto || '';
+    const dest = D.perfil.destino && D.perfil.ruta_proposito !== 'explorar' ? D.perfil.destino.charAt(0).toLowerCase() + D.perfil.destino.slice(1) : C.parametros.retos.destino_por_defecto;
+    return t.replace('{destino}', dest);
+  }
+  function bloqueReto(reto, conBotones) {
+    if (!reto) return '';
+    const n = (reto.opciones || []).length;
+    return '<div class="panel gold"><div class="row between"><p class="small gold-t">💎 Reto de hoy</p>' +
+      (n > 1 && !reto.cumplido ? '<button class="link small gold-t" id="otro" style="min-height:32px;padding:0 4px">Otro (' + ((reto.opciones.indexOf(reto.id) + 1) || 1) + '/' + n + ')</button>' : '') + '</div>' +
+      '<p style="margin-top:4px">' + esc(textoReto(reto.id)) + '</p>' +
+      (conBotones ? '<button class="btn ' + (reto.cumplido ? 'sec' : 'gold') + '" id="reto" style="margin-top:10px;min-height:44px">' + (reto.cumplido ? '✓ Reto cumplido' : 'Lo hice') + '</button>' : '') + '</div>';
+  }
+
+  /* ---------- niveles de gema y avatar ---------- */
+  function nivelDe(M) { let n = C.niveles[0]; C.niveles.forEach(x => { if (M >= x.min) n = x; }); return n; }
+  function siguienteNivel(M) { return C.niveles.find(x => x.min > M) || null; }
+  const puntajeDeM = M => Math.round((0.5 + M / 100) * C.parametros.patrimonio);
+  const DIMN = { S: 'Salud', V: 'Vínculos', E: 'Estabilidad', P: 'Propósito' };
+  function estadoAvatar(sem, reg) {
+    const A = C.avatar, hi = A.umbral_alto, lo = A.umbral_bajo;
+    const ultimo = D.registros[D.registros.length - 1];
+    const dormido = ultimo && diffDays(ultimo.fecha, hoy()) <= 1 && tiene(ultimo, 'SAL-SUE-P1');
+    const frena = ['S', 'V', 'E', 'P'].filter(k => !(k === 'E' && sem.sinE)).sort((a, b) => sem[a] - sem[b])[0];
+    let frase;
+    if (!reg) frase = A.frases.sin_registro;
+    else if (D.registros.length < 3) frase = A.frases.inicio;
+    else if (sem.M >= 60) frase = A.frases.brillando;
+    else if (dormido) frase = A.frases.sueno;
+    else frase = A.frases[frena];
+    return {
+      nivel: nivelDe(sem.M), M: sem.M, frena, frase,
+      animo: sem.M >= 60 ? 'feliz' : sem.M >= 45 ? 'bien' : sem.M >= 30 ? 'tranquila' : 'baja',
+      dormida: !!dormido, compania: sem.V >= hi, sola: sem.V < lo, rumbo: sem.P >= hi, base: sem.E >= hi ? 'firme' : sem.E < lo ? 'floja' : 'normal',
+      brillos: sem.M >= 75 ? 4 : sem.M >= 60 ? 3 : sem.M >= 45 ? 2 : sem.M >= 30 ? 1 : 0
+    };
+  }
+  function avatarSVG(st, size) {
+    const col = st.nivel.color, ink = '#13272A';
+    const gem = (fill, extra) => '<g' + (extra || '') + '><polygon points="-42,-14 -24,-40 24,-40 42,-14 0,46" fill="' + fill + '" stroke="rgba(19,39,42,.35)" stroke-width="2" stroke-linejoin="round"/>' +
+      '<polygon points="-24,-40 -8,-14 -42,-14" fill="#fff" opacity=".45"/><polygon points="-24,-40 24,-40 8,-14 -8,-14" fill="#fff" opacity=".28"/>' +
+      '<polygon points="8,-14 42,-14 0,46" fill="#000" opacity=".12"/><polygon points="-8,-14 8,-14 0,46" fill="#fff" opacity=".12"/></g>';
+    let ojos, boca;
+    if (st.dormida) { ojos = '<path d="M-17 -2 h9 M8 -2 h9" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>'; boca = '<ellipse cx="0" cy="14" rx="4" ry="3" fill="' + ink + '"/>'; }
+    else if (st.animo === 'feliz') { ojos = '<path d="M-18 -1 q5 -7 10 0 M8 -1 q5 -7 10 0" stroke="' + ink + '" stroke-width="3.2" fill="none" stroke-linecap="round"/>'; boca = '<path d="M-11 9 Q0 22 11 9" stroke="' + ink + '" stroke-width="3.2" fill="none" stroke-linecap="round"/>'; }
+    else if (st.animo === 'bien') { ojos = '<circle cx="-12" cy="-3" r="4" fill="' + ink + '"/><circle cx="12" cy="-3" r="4" fill="' + ink + '"/>'; boca = '<path d="M-9 10 Q0 18 9 10" stroke="' + ink + '" stroke-width="3.2" fill="none" stroke-linecap="round"/>'; }
+    else if (st.animo === 'tranquila') { ojos = '<circle cx="-12" cy="-3" r="4" fill="' + ink + '"/><circle cx="12" cy="-3" r="4" fill="' + ink + '"/>'; boca = '<path d="M-8 12 Q0 15 8 12" stroke="' + ink + '" stroke-width="3.2" fill="none" stroke-linecap="round"/>'; }
+    else { ojos = '<circle cx="-12" cy="-2" r="3.5" fill="' + ink + '"/><circle cx="12" cy="-2" r="3.5" fill="' + ink + '"/><path d="M-18 -10 l7 2 M18 -10 l-7 2" stroke="' + ink + '" stroke-width="2.5" stroke-linecap="round"/>'; boca = '<path d="M-7 14 Q0 10 7 14" stroke="' + ink + '" stroke-width="3.2" fill="none" stroke-linecap="round"/>'; }
+    const estrella = (x, y, r) => '<path d="M' + x + ' ' + (y - r) + ' Q' + x + ' ' + y + ' ' + (x + r) + ' ' + y + ' Q' + x + ' ' + y + ' ' + x + ' ' + (y + r) + ' Q' + x + ' ' + y + ' ' + (x - r) + ' ' + y + ' Q' + x + ' ' + y + ' ' + x + ' ' + (y - r) + 'Z" fill="#E3C276"/>';
+    const pos = [[-56, -44, 7], [54, -52, 6], [62, -18, 5], [-62, -8, 5]];
+    const brillos = pos.slice(0, st.brillos).map(p => estrella(p[0], p[1], p[2])).join('');
+    const base = st.base === 'firme' ? '<ellipse cx="0" cy="60" rx="40" ry="7" fill="rgba(19,39,42,.18)"/><rect x="-30" y="54" width="60" height="6" rx="3" fill="#C9A24A"/>'
+      : st.base === 'floja' ? '<g transform="rotate(-7 0 60)"><ellipse cx="0" cy="62" rx="34" ry="5" fill="none" stroke="rgba(19,39,42,.3)" stroke-width="2" stroke-dasharray="4 4"/></g>'
+      : '<ellipse cx="0" cy="60" rx="36" ry="6" fill="rgba(19,39,42,.15)"/>';
+    const compania = st.compania ? '<g transform="translate(60 34) scale(.36)">' + gem('#E3C276') + '</g>' : st.sola ? '<circle cx="-62" cy="30" r="10" fill="none" stroke="rgba(19,39,42,.35)" stroke-width="2" stroke-dasharray="3 3"/>' : '';
+    const rumbo = st.rumbo ? '<path d="M0 -42 V-70" stroke="#C9A24A" stroke-width="3" stroke-linecap="round"/><path d="M1 -70 L20 -63 L1 -56Z" fill="#C9A24A"/>' : '';
+    const zz = st.dormida ? '<text x="34" y="-46" font-size="16" font-weight="700" fill="#7F8F90">z</text><text x="46" y="-60" font-size="12" font-weight="700" fill="#7F8F90">z</text>' : '';
+    return '<svg viewBox="-80 -82 160 152" width="' + size + '" height="' + Math.round(size * 0.95) + '" role="img" aria-label="Tu gema ' + esc(st.nivel.nombre) + '">' +
+      base + rumbo + '<g class="cuerpo"' + (st.animo === 'baja' ? ' opacity=".82"' : '') + '>' + gem(col) + ojos + boca + '</g>' + compania + brillos + zz + '</svg>';
+  }
+  function bloqueAvatar(sem, reg, res) {
+    const st = estadoAvatar(sem, reg), sig = siguienteNivel(st.M);
+    const falta = sig ? Math.max(1, puntajeDeM(sig.min) - sem.puntaje) : 0;
+    const d = C.dimensiones.find(x => x.id === st.frena);
+    return '<div class="panel gemabox">' +
+      '<button class="avatar" id="avatar" aria-label="Tu gema">' + avatarSVG(st, 168) + '</button>' +
+      '<p class="burbuja" id="burbuja">' + esc(st.frase) + '</p>' +
+      '<p class="nivel">' + esc(st.nivel.nombre) + '</p>' +
+      '<p class="small muted">' + (sig ? 'Te faltan <b>' + falta + '</b> puntos para ' + esc(sig.nombre) : 'Nivel máximo: sigue así') + ' · Puntaje ' + sem.puntaje + '</p>' +
+      (d && sig ? '<p class="small" style="margin-top:6px">Lo que más te frena: <b>' + esc(d.emoji + ' ' + d.nombre) + '</b></p>' : '') +
+      (res && res.anterior ? '<p class="delta ' + (res.puntaje - res.anterior.puntaje >= 0 ? 'up' : 'down') + '" style="margin-top:4px">' + (res.puntaje - res.anterior.puntaje >= 0 ? '+' : '') + (res.puntaje - res.anterior.puntaje) + ' frente a la semana pasada</p>' : '') +
+      (res && res.sinE ? '<p class="tiny" style="margin-top:6px">Estabilidad se estima hasta que hagas la revisión semanal.</p>' : '') + '</div>';
+  }
 
   /* ---------- exportación ---------- */
   const num = v => v == null || v === '' ? '' : String(v).replace('.', ',');
@@ -269,11 +361,12 @@
       const x = IDX[c.carta]; const v = x && x.card.valor != null ? x.card.valor : '';
       filas.push([p.id_probador, p.apodo, r.version_catalogo, r.fecha, '', '', '', c.mazo.split('-')[0] === 'ESB' ? 'E' : 'S', c.mazo, c.carta, 'R', num(v)]);
     }));
+    D.retos.forEach(t => filas.push([p.id_probador, p.apodo, C.version, t.fecha, '', '', '', (retoPorId(t.id).dimension || ''), 'RETO', t.id, 'T', t.cumplido ? 1 : 0]));
     return csv(filas);
   }
   function csvSemanal() {
-    const p = D.perfil, filas = [['id_probador', 'apodo', 'semana', 'fecha_calculo', 'dias_registrados', 'S', 'V', 'E', 'P', 'M', 'puntaje', 'combinaciones', 'version_catalogo']];
-    D.semanas.forEach(s => filas.push([p.id_probador, p.apodo, s.semana, s.fecha, s.dias, num(s.S), num(s.V), num(s.E), num(s.P), num(s.M), s.puntaje, (s.combinaciones || []).join(' | '), s.version_catalogo]));
+    const p = D.perfil, filas = [['id_probador', 'apodo', 'semana', 'fecha_calculo', 'dias_registrados', 'S', 'V', 'E', 'P', 'M', 'nivel', 'puntaje', 'combinaciones', 'version_catalogo']];
+    D.semanas.forEach(s => filas.push([p.id_probador, p.apodo, s.semana, s.fecha, s.dias, num(s.S), num(s.V), num(s.E), num(s.P), num(s.M), nivelDe(s.M).nombre, s.puntaje, (s.combinaciones || []).join(' | '), s.version_catalogo]));
     return csv(filas);
   }
   async function compartir(nombre, contenido, tipo) {
@@ -397,8 +490,6 @@
     const ra = rachaVigente(), reto = retoDeHoy();
     const pats = reg ? patronesActivos(f) : [];
     const pm = pats.length ? C.mensajes_patron[pats[0]] : null;
-    const ant = res && res.anterior;
-    const delta = ant ? res.puntaje - ant.puntaje : null;
     const revPend = !ultimaRevision() || diffDays(ultimaRevision().fecha, f) >= 7 || (parse(f).getDay() === 0 && ultimaRevision().fecha !== f);
     const sinCopia = D.registros.length >= 3 && (!D.exportado || diffDays(D.exportado, f) >= 7);
     const dims = C.dimensiones.map(d => '<div class="dim"><div class="f" aria-hidden="true">' + (sem ? cara(sem[d.id]) : '·') + '</div><div class="d">' + esc(d.emoji + ' ' + d.nombre) + '</div></div>').join('');
@@ -406,14 +497,11 @@
       '<div class="top">' + brand() + '<span class="chip gold" title="Racha y escudos">🔥 ' + ra.dias + ' · 🛡️ ' + D.racha.escudos + (D.racha.pausa ? ' · ⏸️' : '') + '</span></div>' +
       '<h2>Hola, ' + esc(D.perfil.apodo) + '</h2>' +
       (ra.rota ? '<div class="panel warn small">Tu racha se reinició, tu progreso sigue intacto. Hoy empieza una nueva.</div>' : '') +
-      '<div class="panel score"><p class="small muted">Puntaje</p>' +
-        (sem ? '<p class="n">' + sem.puntaje + '</p>' + (delta != null ? '<p class="delta ' + (delta >= 0 ? 'up' : 'down') + '">' + (delta >= 0 ? '+' : '') + delta + ' frente a la semana pasada</p>' : '<p class="tiny">Se ajusta a medida que registras tus días</p>')
-             : '<p class="n">—</p><p class="tiny">Registra tu primer día para ver tu puntaje</p>') +
-        (res && res.sinE ? '<p class="tiny" style="margin-top:6px">Estabilidad se estima hasta que hagas la revisión semanal.</p>' : '') + '</div>' +
+      (sem ? bloqueAvatar(sem, reg, res)
+           : '<div class="panel gemabox"><div class="avatar">' + avatarSVG({ nivel: C.niveles[0], animo: 'bien', brillos: 0, base: 'normal' }, 168) + '</div>' +
+             '<p class="burbuja">¡Hola! Soy tu gema. Registra tu primer día y te muestro en qué nivel empezamos.</p></div>') +
       '<div class="dims">' + dims + '</div>' +
-      (reto ? '<div class="panel gold"><div class="row between"><p class="small gold-t">💎 Reto de hoy</p>' +
-        '<button class="link small gold-t" id="reto" style="min-height:32px;padding:0 4px">' + (reto.cumplido ? '✓ Hecho' : 'Lo hice') + '</button></div>' +
-        '<p style="margin-top:4px">' + esc(textoReto(reto.id)) + '</p></div>' : '') +
+      bloqueReto(reto, true) +
       (pm ? '<div class="panel"><p class="small" style="font-weight:650">' + esc(pm.titulo) + '</p><p class="small muted" style="margin-top:4px">' + esc(pm.texto) + '</p></div>' : '') +
       (sinCopia ? '<button class="panel warn small" id="copia" style="text-align:left;font:inherit;color:inherit;cursor:pointer">💾 Haz una copia de tus datos: ' + (D.exportado ? 'hace ' + diffDays(D.exportado, f) + ' días' : 'aún no') + ' exportas.</button>' : '') +
       '<div class="spacer"></div>' +
@@ -427,7 +515,9 @@
     on('#dat', 'click', datos);
     on('#copia', 'click', datos);
     on('#ayu', 'click', () => ayuda(inicio));
-    on('#reto', 'click', () => { reto.cumplido = !reto.cumplido; save(); inicio(); });
+    on('#reto', 'click', () => { reto.cumplido = !reto.cumplido; save(); if (reto.cumplido) toast('💎 ¡Reto cumplido!'); inicio(); });
+    on('#otro', 'click', () => { cambiarReto(reto); inicio(); });
+    on('#avatar', 'click', e => { const b = e.currentTarget; b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop'); });
   }
 
   /* ---------- pantalla 3: registro (6 mazos) ---------- */
@@ -483,14 +573,16 @@
     const pats = patronesActivos(r.fecha), pm = pats.length ? C.mensajes_patron[pats[0]] : null;
     render(
       '<div class="top">' + brand() + '<span></span></div><div class="spacer"></div>' +
-      '<p class="ok" aria-hidden="true">✓</p><h1 style="text-align:center">' + (editado ? 'Registro actualizado' : 'Día registrado') + '</h1>' +
+      (function () { const sem = calcular(r.fecha); return sem ? '<div class="avatar hop" style="margin:0 auto">' + avatarSVG(estadoAvatar(sem, r), 150) + '</div>' : '<p class="ok" aria-hidden="true">✓</p>'; })() +
+      '<h1 style="text-align:center">' + (editado ? 'Registro actualizado' : 'Día registrado') + '</h1>' +
       '<p class="muted" style="text-align:center">🔥 ' + D.racha.dias + ' ' + (D.racha.dias === 1 ? 'día' : 'días') + ' de racha' + (editado ? '' : ' · te tomó ' + r.segundos + ' s') + '</p>' +
       (rac.escudoGanado ? '<div class="panel gold small" style="text-align:center">🛡️ Ganaste un escudo: protege tu racha si un día no alcanzas a registrar.</div>' : '') +
       (rac.escudosUsados ? '<div class="panel gold small" style="text-align:center">🛡️ Usaste ' + rac.escudosUsados + ' escudo' + (rac.escudosUsados > 1 ? 's' : '') + ' y tu racha sigue viva.</div>' : '') +
       (pm ? '<div class="panel"><p class="small" style="font-weight:650">' + esc(pm.titulo) + '</p><p class="small muted" style="margin-top:4px">' + esc(pm.texto) + '</p></div>' : '') +
-      (reto ? '<div class="panel gold"><p class="small gold-t">💎 Reto de hoy</p><p style="margin-top:4px">' + esc(textoReto(reto.id)) + '</p></div>' : '') +
+      bloqueReto(reto, false) +
       '<div class="spacer"></div><button class="btn" id="ok">Ir al inicio</button>');
     on('#ok', 'click', inicio);
+    on('#otro', 'click', () => { cambiarReto(reto); cierre(r, { escudoGanado: false, escudosUsados: 0 }, reto, editado); });
   }
 
   /* ---------- pantalla 5: revisión semanal ---------- */

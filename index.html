@@ -111,6 +111,18 @@ label.check input{width:22px;height:22px;margin-top:1px;accent-color:var(--acc);
 .fan .c2{transform:translateX(-50%) translateY(-8px);z-index:2;background:var(--acc-bg);border:2px solid var(--acc-line)}
 .fan .c3{transform:translateX(32%) translateY(8px) rotate(12deg)}
 
+/* Avatar gema */
+.gemabox{text-align:center;padding:14px 16px 16px}
+.avatar{appearance:none;background:none;border:0;padding:0;cursor:pointer;display:block;margin:0 auto;line-height:0}
+.avatar svg{overflow:visible}
+.avatar .cuerpo{animation:flota 3.2s ease-in-out infinite;transform-origin:center}
+@keyframes flota{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.avatar.hop svg{animation:salto .5s ease}
+@keyframes salto{0%{transform:translateY(0)}35%{transform:translateY(-14px) scale(1.04)}70%{transform:translateY(2px)}100%{transform:none}}
+.burbuja{position:relative;display:inline-block;background:var(--acc-bg);color:var(--ink);border-radius:14px;padding:9px 13px;font-size:14px;line-height:1.4;margin:4px 6px 10px;max-width:320px}
+.burbuja::before{content:"";position:absolute;top:-6px;left:50%;width:12px;height:12px;background:var(--acc-bg);transform:translateX(-50%) rotate(45deg);border-radius:2px}
+.nivel{font-size:26px;font-weight:750;letter-spacing:-.01em;color:var(--acc)}
+.btn.gold{background:var(--gem);color:#2A1F05}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);background:var(--ink);color:var(--bg);
   padding:10px 16px;border-radius:999px;font-size:14px;font-weight:600;z-index:9;max-width:90vw;text-align:center}
 a.btn,.lineas a{text-decoration:none}

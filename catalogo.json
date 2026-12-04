@@ -1,273 +1,1745 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "parametros": {
     "umbral_patron": 3,
     "patrimonio": 500,
     "suavizado_moral": 0.2,
-    "rango_necesidad": [0.05, 1],
+    "rango_necesidad": [
+      0.05,
+      1
+    ],
     "salud": {
-      "peso_sueno": 0.4, "peso_alimentacion": 0.3, "peso_actividad": 0.3,
-      "horas_sueno_semana": 56, "horas_actividad_semana": 3,
-      "en_plena_forma": 0.10, "colapso": -0.15, "motor_sin_descanso": -0.05, "descanso_sedentario": -0.03,
-      "olla_a_presion": -0.05, "valvula_de_escape": -0.05, "escudo": 0.03,
+      "peso_sueno": 0.4,
+      "peso_alimentacion": 0.3,
+      "peso_actividad": 0.3,
+      "horas_sueno_semana": 56,
+      "horas_actividad_semana": 3,
+      "en_plena_forma": 0.1,
+      "colapso": -0.15,
+      "motor_sin_descanso": -0.05,
+      "descanso_sedentario": -0.03,
+      "olla_a_presion": -0.05,
+      "valvula_de_escape": -0.05,
+      "escudo": 0.03,
       "chequeos_al_dia": 0.03,
-      "sustancias": { "nada": 0, "ocasional": -0.02, "frecuente": -0.08 }
+      "sustancias": {
+        "nada": 0,
+        "ocasional": -0.02,
+        "frecuente": -0.08
+      }
     },
     "vinculos": {
-      "cartas": ["VIN-CON-S6", "VIN-CON-S7", "VIN-CON-S8", "VIN-CON-S9"],
-      "cartas_por_defecto": ["VIN-CON-S6", "VIN-CON-S8"],
+      "cartas": [
+        "VIN-CON-S6",
+        "VIN-CON-S7",
+        "VIN-CON-S8",
+        "VIN-CON-S9"
+      ],
+      "cartas_por_defecto": [
+        "VIN-CON-S6",
+        "VIN-CON-S8"
+      ],
       "dias_cercano": 2,
-      "valores": { "distante": 0.2, "presente": 0.6, "cercano": 1 },
-      "red_de_apoyo": 0.05, "isla": -0.05, "puente": 0.03
+      "valores": {
+        "distante": 0.2,
+        "presente": 0.6,
+        "cercano": 1
+      },
+      "red_de_apoyo": 0.05,
+      "isla": -0.05,
+      "puente": 0.03
     },
     "estabilidad": {
       "valor_sin_respuesta": 0.6,
-      "bola_de_nieve": -0.08, "cuerda_floja": -0.08, "colchon": 0.05, "viento_a_favor": 0.05
+      "bola_de_nieve": -0.08,
+      "cuerda_floja": -0.08,
+      "colchon": 0.05,
+      "viento_a_favor": 0.05
     },
     "proposito": {
-      "meta_con_destino": 1, "meta_explorando": 0.6,
-      "dias_carta": [[0, 0.2], [1, 0.6], [3, 1]],
-      "rumbo_fijo": 0.05, "piloto_automatico": -0.05, "dias_piloto": 4, "sueno_en_pausa": -0.03, "dias_pausa": 14
+      "meta_con_destino": 1,
+      "meta_explorando": 0.6,
+      "dias_carta": [
+        [
+          0,
+          0.2
+        ],
+        [
+          1,
+          0.6
+        ],
+        [
+          3,
+          1
+        ]
+      ],
+      "rumbo_fijo": 0.05,
+      "piloto_automatico": -0.05,
+      "dias_piloto": 4,
+      "sueno_en_pausa": -0.03,
+      "dias_pausa": 14
     },
-    "racha": { "dias_por_escudo": 7, "max_escudos": 2 }
+    "racha": {
+      "dias_por_escudo": 7,
+      "max_escudos": 2
+    },
+    "retos": {
+      "opciones": 3,
+      "bono_dimension": [
+        3,
+        2,
+        1,
+        0
+      ],
+      "bono_condicion": 3,
+      "max_aprendizaje": 2,
+      "destino_por_defecto": "tu meta"
+    }
   },
-
   "dimensiones": [
-    { "id": "S", "nombre": "Salud", "emoji": "💚" },
-    { "id": "V", "nombre": "Vínculos", "emoji": "🤝" },
-    { "id": "E", "nombre": "Estabilidad", "emoji": "🧱" },
-    { "id": "P", "nombre": "Propósito", "emoji": "🧭" }
+    {
+      "id": "S",
+      "nombre": "Salud",
+      "emoji": "💚"
+    },
+    {
+      "id": "V",
+      "nombre": "Vínculos",
+      "emoji": "🤝"
+    },
+    {
+      "id": "E",
+      "nombre": "Estabilidad",
+      "emoji": "🧱"
+    },
+    {
+      "id": "P",
+      "nombre": "Propósito",
+      "emoji": "🧭"
+    }
   ],
-
   "mazos": [
     {
-      "id": "SAL-SUE", "dimension": "S", "orden": 1, "titulo": "Anoche dormí",
+      "id": "SAL-SUE",
+      "dimension": "S",
+      "orden": 1,
+      "titulo": "Anoche dormí",
       "principal": [
-        { "id": "SAL-SUE-P1", "texto": "Menos de 6 h", "emoji": "🌙", "estado": "poco", "valor": 5.0 },
-        { "id": "SAL-SUE-P2", "texto": "6 a 7 h", "emoji": "🛏️", "estado": "medio", "valor": 6.5 },
-        { "id": "SAL-SUE-P3", "texto": "7 h o más", "emoji": "😴", "estado": "suficiente", "valor": 7.5 }
+        {
+          "id": "SAL-SUE-P1",
+          "texto": "Menos de 6 h",
+          "emoji": "🌙",
+          "estado": "poco",
+          "valor": 5.0
+        },
+        {
+          "id": "SAL-SUE-P2",
+          "texto": "6 a 7 h",
+          "emoji": "🛏️",
+          "estado": "medio",
+          "valor": 6.5
+        },
+        {
+          "id": "SAL-SUE-P3",
+          "texto": "7 h o más",
+          "emoji": "😴",
+          "estado": "suficiente",
+          "valor": 7.5
+        }
       ],
       "situacion": [
-        { "id": "SAL-SUE-S1", "texto": "Me acosté tarde", "emoji": "🕚", "aplica_a": ["P1", "P2"], "efecto": "patron" },
-        { "id": "SAL-SUE-S2", "texto": "Me desperté varias veces", "emoji": "⏰", "aplica_a": ["P1", "P2", "P3"], "efecto": "patron" },
-        { "id": "SAL-SUE-S3", "texto": "Me costó dormirme", "emoji": "⏳", "aplica_a": ["P1", "P2"], "efecto": "patron" },
-        { "id": "SAL-SUE-S4", "texto": "Pantalla antes de dormir", "emoji": "📱", "aplica_a": ["P1", "P2"], "efecto": "info" },
-        { "id": "SAL-SUE-S5", "texto": "Turno nocturno", "emoji": "💼", "aplica_a": ["P1"], "efecto": "info" },
-        { "id": "SAL-SUE-S6", "texto": "Ruido o interrupciones", "emoji": "🔊", "aplica_a": ["P1"], "efecto": "info" },
-        { "id": "SAL-SUE-S7", "texto": "Hice siesta", "emoji": "🛋️", "aplica_a": ["P2", "P3"], "efecto": "info" },
-        { "id": "SAL-SUE-S8", "texto": "Desperté descansado", "emoji": "🌅", "aplica_a": ["P2", "P3"], "efecto": "info" },
-        { "id": "SAL-SUE-S9", "texto": "Misma hora de siempre", "emoji": "🗓️", "aplica_a": ["P3"], "efecto": "info" },
-        { "id": "SAL-SUE-S10", "texto": "Sin pantalla antes", "emoji": "📵", "aplica_a": ["P3"], "efecto": "info" },
-        { "id": "SAL-SUE-S11", "texto": "Aún desperté cansado", "emoji": "🥱", "aplica_a": ["P3"], "efecto": "patron" }
+        {
+          "id": "SAL-SUE-S1",
+          "texto": "Me acosté tarde",
+          "emoji": "🕚",
+          "aplica_a": [
+            "P1",
+            "P2"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "SAL-SUE-S2",
+          "texto": "Me desperté varias veces",
+          "emoji": "⏰",
+          "aplica_a": [
+            "P1",
+            "P2",
+            "P3"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "SAL-SUE-S3",
+          "texto": "Me costó dormirme",
+          "emoji": "⏳",
+          "aplica_a": [
+            "P1",
+            "P2"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "SAL-SUE-S4",
+          "texto": "Pantalla antes de dormir",
+          "emoji": "📱",
+          "aplica_a": [
+            "P1",
+            "P2"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-SUE-S5",
+          "texto": "Turno nocturno",
+          "emoji": "💼",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-SUE-S6",
+          "texto": "Ruido o interrupciones",
+          "emoji": "🔊",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-SUE-S7",
+          "texto": "Hice siesta",
+          "emoji": "🛋️",
+          "aplica_a": [
+            "P2",
+            "P3"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-SUE-S8",
+          "texto": "Desperté descansado",
+          "emoji": "🌅",
+          "aplica_a": [
+            "P2",
+            "P3"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-SUE-S9",
+          "texto": "Misma hora de siempre",
+          "emoji": "🗓️",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-SUE-S10",
+          "texto": "Sin pantalla antes",
+          "emoji": "📵",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-SUE-S11",
+          "texto": "Aún desperté cansado",
+          "emoji": "🥱",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "patron"
+        }
       ]
     },
     {
-      "id": "SAL-COM", "dimension": "S", "orden": 2, "titulo": "Hoy comí",
+      "id": "SAL-COM",
+      "dimension": "S",
+      "orden": 2,
+      "titulo": "Hoy comí",
       "principal": [
-        { "id": "SAL-COM-P1", "texto": "Saludable", "emoji": "🥗", "estado": "saludable", "valor": 1.0 },
-        { "id": "SAL-COM-P2", "texto": "Mixta", "emoji": "🍲", "estado": "mixta", "valor": 0.7 },
-        { "id": "SAL-COM-P3", "texto": "Poco saludable", "emoji": "🍕", "estado": "mala", "valor": 0.4 }
+        {
+          "id": "SAL-COM-P1",
+          "texto": "Saludable",
+          "emoji": "🥗",
+          "estado": "saludable",
+          "valor": 1.0
+        },
+        {
+          "id": "SAL-COM-P2",
+          "texto": "Mixta",
+          "emoji": "🍲",
+          "estado": "mixta",
+          "valor": 0.7
+        },
+        {
+          "id": "SAL-COM-P3",
+          "texto": "Poco saludable",
+          "emoji": "🍕",
+          "estado": "mala",
+          "valor": 0.4
+        }
       ],
       "situacion": [
-        { "id": "SAL-COM-S1", "texto": "Tomé agua", "emoji": "💧", "aplica_a": ["P1", "P2"], "efecto": "info" },
-        { "id": "SAL-COM-S2", "texto": "A mis horas", "emoji": "🕛", "aplica_a": ["P1"], "efecto": "info" },
-        { "id": "SAL-COM-S3", "texto": "Cociné en casa", "emoji": "🍳", "aplica_a": ["P1"], "efecto": "info" },
-        { "id": "SAL-COM-S4", "texto": "Frutas o verduras", "emoji": "🍎", "aplica_a": ["P1", "P2"], "efecto": "info" },
-        { "id": "SAL-COM-S5", "texto": "A deshoras", "emoji": "⏱️", "aplica_a": ["P1", "P2", "P3"], "efecto": "patron" },
-        { "id": "SAL-COM-S6", "texto": "Poca cantidad", "emoji": "🥣", "aplica_a": ["P1"], "efecto": "patron" },
-        { "id": "SAL-COM-S7", "texto": "Comí afuera", "emoji": "🏪", "aplica_a": ["P2"], "efecto": "info" },
-        { "id": "SAL-COM-S8", "texto": "Algo de dulce o gaseosa", "emoji": "🧃", "aplica_a": ["P2"], "efecto": "info" },
-        { "id": "SAL-COM-S9", "texto": "Me salté comidas", "emoji": "⏭️", "aplica_a": ["P2", "P3"], "efecto": "patron" },
-        { "id": "SAL-COM-S10", "texto": "Comida rápida", "emoji": "🍔", "aplica_a": ["P3"], "efecto": "info" },
-        { "id": "SAL-COM-S11", "texto": "Mucho dulce o gaseosa", "emoji": "🥤", "aplica_a": ["P3"], "efecto": "patron" },
-        { "id": "SAL-COM-S12", "texto": "Sin apetito", "emoji": "😶", "aplica_a": ["P3"], "efecto": "patron" },
-        { "id": "SAL-COM-S13", "texto": "Comí de más", "emoji": "⬆️", "aplica_a": ["P3"], "efecto": "patron" }
+        {
+          "id": "SAL-COM-S1",
+          "texto": "Tomé agua",
+          "emoji": "💧",
+          "aplica_a": [
+            "P1",
+            "P2"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-COM-S2",
+          "texto": "A mis horas",
+          "emoji": "🕛",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-COM-S3",
+          "texto": "Cociné en casa",
+          "emoji": "🍳",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-COM-S4",
+          "texto": "Frutas o verduras",
+          "emoji": "🍎",
+          "aplica_a": [
+            "P1",
+            "P2"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-COM-S5",
+          "texto": "A deshoras",
+          "emoji": "⏱️",
+          "aplica_a": [
+            "P1",
+            "P2",
+            "P3"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "SAL-COM-S6",
+          "texto": "Poca cantidad",
+          "emoji": "🥣",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "SAL-COM-S7",
+          "texto": "Comí afuera",
+          "emoji": "🏪",
+          "aplica_a": [
+            "P2"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-COM-S8",
+          "texto": "Algo de dulce o gaseosa",
+          "emoji": "🧃",
+          "aplica_a": [
+            "P2"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-COM-S9",
+          "texto": "Me salté comidas",
+          "emoji": "⏭️",
+          "aplica_a": [
+            "P2",
+            "P3"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "SAL-COM-S10",
+          "texto": "Comida rápida",
+          "emoji": "🍔",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-COM-S11",
+          "texto": "Mucho dulce o gaseosa",
+          "emoji": "🥤",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "SAL-COM-S12",
+          "texto": "Sin apetito",
+          "emoji": "😶",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "SAL-COM-S13",
+          "texto": "Comí de más",
+          "emoji": "⬆️",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "patron"
+        }
       ]
     },
     {
-      "id": "SAL-ACT", "dimension": "S", "orden": 3, "titulo": "Hoy me moví",
+      "id": "SAL-ACT",
+      "dimension": "S",
+      "orden": 3,
+      "titulo": "Hoy me moví",
       "principal": [
-        { "id": "SAL-ACT-P1", "texto": "Nada", "emoji": "🪑", "estado": "nula", "valor": 0 },
-        { "id": "SAL-ACT-P2", "texto": "Un poco", "emoji": "🚶", "estado": "ligera", "valor": 0.2 },
-        { "id": "SAL-ACT-P3", "texto": "30 min o más", "emoji": "🏃", "estado": "regular", "valor": 0.5 }
+        {
+          "id": "SAL-ACT-P1",
+          "texto": "Nada",
+          "emoji": "🪑",
+          "estado": "nula",
+          "valor": 0
+        },
+        {
+          "id": "SAL-ACT-P2",
+          "texto": "Un poco",
+          "emoji": "🚶",
+          "estado": "ligera",
+          "valor": 0.2
+        },
+        {
+          "id": "SAL-ACT-P3",
+          "texto": "30 min o más",
+          "emoji": "🏃",
+          "estado": "regular",
+          "valor": 0.5
+        }
       ],
       "situacion": [
-        { "id": "SAL-ACT-S1", "texto": "Todo el día sentado", "emoji": "💺", "aplica_a": ["P1"], "efecto": "patron" },
-        { "id": "SAL-ACT-S2", "texto": "Sin tiempo", "emoji": "⌛", "aplica_a": ["P1"], "efecto": "info" },
-        { "id": "SAL-ACT-S3", "texto": "Molestia física", "emoji": "🩹", "aplica_a": ["P1"], "efecto": "excluye", "excluye": "actividad_nula" },
-        { "id": "SAL-ACT-S4", "texto": "Día de descanso", "emoji": "🌙", "aplica_a": ["P1"], "efecto": "info" },
-        { "id": "SAL-ACT-S5", "texto": "Clima o lugar", "emoji": "🌧️", "aplica_a": ["P1"], "efecto": "info" },
-        { "id": "SAL-ACT-S6", "texto": "Sin ganas", "emoji": "🔋", "aplica_a": ["P1"], "efecto": "patron" },
-        { "id": "SAL-ACT-S7", "texto": "Caminé para transportarme", "emoji": "👟", "aplica_a": ["P2"], "efecto": "info" },
-        { "id": "SAL-ACT-S8", "texto": "Escaleras", "emoji": "🪜", "aplica_a": ["P2"], "efecto": "info" },
-        { "id": "SAL-ACT-S9", "texto": "Estiramientos", "emoji": "🧘", "aplica_a": ["P2"], "efecto": "info" },
-        { "id": "SAL-ACT-S10", "texto": "Pausas activas", "emoji": "⏸️", "aplica_a": ["P2"], "efecto": "info" },
-        { "id": "SAL-ACT-S11", "texto": "Tareas de la casa", "emoji": "🧹", "aplica_a": ["P2"], "efecto": "info" },
-        { "id": "SAL-ACT-S12", "texto": "Al aire libre", "emoji": "🌳", "aplica_a": ["P2", "P3"], "efecto": "info" },
-        { "id": "SAL-ACT-S13", "texto": "Deporte", "emoji": "⚽", "aplica_a": ["P3"], "efecto": "info" },
-        { "id": "SAL-ACT-S14", "texto": "Gimnasio", "emoji": "🏋️", "aplica_a": ["P3"], "efecto": "info" },
-        { "id": "SAL-ACT-S15", "texto": "Bici o caminata larga", "emoji": "🚴", "aplica_a": ["P3"], "efecto": "info" },
-        { "id": "SAL-ACT-S16", "texto": "Con alguien", "emoji": "👥", "aplica_a": ["P3"], "efecto": "info" },
-        { "id": "SAL-ACT-S17", "texto": "Terminé con molestia", "emoji": "🩹", "aplica_a": ["P3"], "efecto": "patron" }
+        {
+          "id": "SAL-ACT-S1",
+          "texto": "Todo el día sentado",
+          "emoji": "💺",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "SAL-ACT-S2",
+          "texto": "Sin tiempo",
+          "emoji": "⌛",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ACT-S3",
+          "texto": "Molestia física",
+          "emoji": "🩹",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "excluye",
+          "excluye": "actividad_nula"
+        },
+        {
+          "id": "SAL-ACT-S4",
+          "texto": "Día de descanso",
+          "emoji": "🌙",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ACT-S5",
+          "texto": "Clima o lugar",
+          "emoji": "🌧️",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ACT-S6",
+          "texto": "Sin ganas",
+          "emoji": "🔋",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "SAL-ACT-S7",
+          "texto": "Caminé para transportarme",
+          "emoji": "👟",
+          "aplica_a": [
+            "P2"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ACT-S8",
+          "texto": "Escaleras",
+          "emoji": "🪜",
+          "aplica_a": [
+            "P2"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ACT-S9",
+          "texto": "Estiramientos",
+          "emoji": "🧘",
+          "aplica_a": [
+            "P2"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ACT-S10",
+          "texto": "Pausas activas",
+          "emoji": "⏸️",
+          "aplica_a": [
+            "P2"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ACT-S11",
+          "texto": "Tareas de la casa",
+          "emoji": "🧹",
+          "aplica_a": [
+            "P2"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ACT-S12",
+          "texto": "Al aire libre",
+          "emoji": "🌳",
+          "aplica_a": [
+            "P2",
+            "P3"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ACT-S13",
+          "texto": "Deporte",
+          "emoji": "⚽",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ACT-S14",
+          "texto": "Gimnasio",
+          "emoji": "🏋️",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ACT-S15",
+          "texto": "Bici o caminata larga",
+          "emoji": "🚴",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ACT-S16",
+          "texto": "Con alguien",
+          "emoji": "👥",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ACT-S17",
+          "texto": "Terminé con molestia",
+          "emoji": "🩹",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "patron"
+        }
       ]
     },
     {
-      "id": "SAL-ANI", "dimension": "S", "orden": 4, "titulo": "Hoy me sentí",
+      "id": "SAL-ANI",
+      "dimension": "S",
+      "orden": 4,
+      "titulo": "Hoy me sentí",
       "principal": [
-        { "id": "SAL-ANI-P1", "texto": "Tranquilo", "emoji": "😌", "estado": "bajo", "valor": 0 },
-        { "id": "SAL-ANI-P2", "texto": "Con presión", "emoji": "😐", "estado": "medio", "valor": -0.02 },
-        { "id": "SAL-ANI-P3", "texto": "Desbordado", "emoji": "😣", "estado": "alto", "valor": -0.06 }
+        {
+          "id": "SAL-ANI-P1",
+          "texto": "Tranquilo",
+          "emoji": "😌",
+          "estado": "bajo",
+          "valor": 0
+        },
+        {
+          "id": "SAL-ANI-P2",
+          "texto": "Con presión",
+          "emoji": "😐",
+          "estado": "medio",
+          "valor": -0.02
+        },
+        {
+          "id": "SAL-ANI-P3",
+          "texto": "Desbordado",
+          "emoji": "😣",
+          "estado": "alto",
+          "valor": -0.06
+        }
       ],
       "situacion": [
-        { "id": "SAL-ANI-S1", "texto": "Por trabajo", "emoji": "💼", "aplica_a": ["P2", "P3"], "efecto": "patron" },
-        { "id": "SAL-ANI-S2", "texto": "Por dinero", "emoji": "💸", "aplica_a": ["P2", "P3"], "efecto": "patron" },
-        { "id": "SAL-ANI-S3", "texto": "Por estudio", "emoji": "📚", "aplica_a": ["P2", "P3"], "efecto": "patron" },
-        { "id": "SAL-ANI-S4", "texto": "Por familia o pareja", "emoji": "🏠", "aplica_a": ["P2", "P3"], "efecto": "patron" },
-        { "id": "SAL-ANI-S5", "texto": "Por transporte", "emoji": "🚌", "aplica_a": ["P2"], "efecto": "info" },
-        { "id": "SAL-ANI-S6", "texto": "Por salud", "emoji": "🩺", "aplica_a": ["P3"], "efecto": "patron" },
-        { "id": "SAL-ANI-S7", "texto": "Logré pausar un rato", "emoji": "☕", "aplica_a": ["P2"], "efecto": "info" },
-        { "id": "SAL-ANI-S8", "texto": "Necesito hablar con alguien", "emoji": "🛟", "aplica_a": ["P3"], "efecto": "ayuda" },
-        { "id": "SAL-ANI-S9", "texto": "Dormí bien", "emoji": "😴", "aplica_a": ["P1"], "efecto": "info" },
-        { "id": "SAL-ANI-S10", "texto": "Tiempo para mí", "emoji": "☕", "aplica_a": ["P1"], "efecto": "info" },
-        { "id": "SAL-ANI-S11", "texto": "Me moví", "emoji": "🏃", "aplica_a": ["P1"], "efecto": "info" },
-        { "id": "SAL-ANI-S12", "texto": "Hablé con alguien", "emoji": "💬", "aplica_a": ["P1"], "efecto": "info" },
-        { "id": "SAL-ANI-S13", "texto": "Día ordenado", "emoji": "✅", "aplica_a": ["P1"], "efecto": "info" },
-        { "id": "SAL-ANI-S14", "texto": "Al aire libre", "emoji": "🌳", "aplica_a": ["P1"], "efecto": "info" }
+        {
+          "id": "SAL-ANI-S1",
+          "texto": "Por trabajo",
+          "emoji": "💼",
+          "aplica_a": [
+            "P2",
+            "P3"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "SAL-ANI-S2",
+          "texto": "Por dinero",
+          "emoji": "💸",
+          "aplica_a": [
+            "P2",
+            "P3"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "SAL-ANI-S3",
+          "texto": "Por estudio",
+          "emoji": "📚",
+          "aplica_a": [
+            "P2",
+            "P3"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "SAL-ANI-S4",
+          "texto": "Por familia o pareja",
+          "emoji": "🏠",
+          "aplica_a": [
+            "P2",
+            "P3"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "SAL-ANI-S5",
+          "texto": "Por transporte",
+          "emoji": "🚌",
+          "aplica_a": [
+            "P2"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ANI-S6",
+          "texto": "Por salud",
+          "emoji": "🩺",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "SAL-ANI-S7",
+          "texto": "Logré pausar un rato",
+          "emoji": "☕",
+          "aplica_a": [
+            "P2"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ANI-S8",
+          "texto": "Necesito hablar con alguien",
+          "emoji": "🛟",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "ayuda"
+        },
+        {
+          "id": "SAL-ANI-S9",
+          "texto": "Dormí bien",
+          "emoji": "😴",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ANI-S10",
+          "texto": "Tiempo para mí",
+          "emoji": "☕",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ANI-S11",
+          "texto": "Me moví",
+          "emoji": "🏃",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ANI-S12",
+          "texto": "Hablé con alguien",
+          "emoji": "💬",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ANI-S13",
+          "texto": "Día ordenado",
+          "emoji": "✅",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "SAL-ANI-S14",
+          "texto": "Al aire libre",
+          "emoji": "🌳",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "info"
+        }
       ]
     },
     {
-      "id": "VIN-CON", "dimension": "V", "orden": 5, "titulo": "Hoy conecté",
+      "id": "VIN-CON",
+      "dimension": "V",
+      "orden": 5,
+      "titulo": "Hoy conecté",
       "principal": [
-        { "id": "VIN-CON-P1", "texto": "Con nadie", "emoji": "🫥", "estado": "distante", "valor": 0.2 },
-        { "id": "VIN-CON-P2", "texto": "Un rato breve", "emoji": "💬", "estado": "presente", "valor": 0.6 },
-        { "id": "VIN-CON-P3", "texto": "De verdad, con alguien", "emoji": "❤️", "estado": "cercano", "valor": 1.0 }
+        {
+          "id": "VIN-CON-P1",
+          "texto": "Con nadie",
+          "emoji": "🫥",
+          "estado": "distante",
+          "valor": 0.2
+        },
+        {
+          "id": "VIN-CON-P2",
+          "texto": "Un rato breve",
+          "emoji": "💬",
+          "estado": "presente",
+          "valor": 0.6
+        },
+        {
+          "id": "VIN-CON-P3",
+          "texto": "De verdad, con alguien",
+          "emoji": "❤️",
+          "estado": "cercano",
+          "valor": 1.0
+        }
       ],
       "situacion": [
-        { "id": "VIN-CON-S1", "texto": "Quise mi espacio", "emoji": "🚪", "aplica_a": ["P1"], "efecto": "excluye", "excluye": "isla" },
-        { "id": "VIN-CON-S2", "texto": "No tuve tiempo", "emoji": "⌛", "aplica_a": ["P1"], "efecto": "info" },
-        { "id": "VIN-CON-S3", "texto": "Nadie disponible", "emoji": "📵", "aplica_a": ["P1"], "efecto": "patron" },
-        { "id": "VIN-CON-S4", "texto": "Me sentí solo", "emoji": "☁️", "aplica_a": ["P1"], "efecto": "patron" },
-        { "id": "VIN-CON-S5", "texto": "Evité a alguien", "emoji": "↩️", "aplica_a": ["P1"], "efecto": "info" },
-        { "id": "VIN-CON-S6", "texto": "Familia", "emoji": "👨‍👩‍👧", "aplica_a": ["P2", "P3"], "efecto": "carta", "carta": "Familia" },
-        { "id": "VIN-CON-S7", "texto": "Afectos", "emoji": "💞", "aplica_a": ["P2", "P3"], "efecto": "carta", "carta": "Afectos" },
-        { "id": "VIN-CON-S8", "texto": "Amistades", "emoji": "🙌", "aplica_a": ["P2", "P3"], "efecto": "carta", "carta": "Amistades" },
-        { "id": "VIN-CON-S9", "texto": "Comunidad", "emoji": "🏘️", "aplica_a": ["P2", "P3"], "efecto": "carta", "carta": "Comunidad" },
-        { "id": "VIN-CON-S10", "texto": "Por mensaje o llamada", "emoji": "📱", "aplica_a": ["P2"], "efecto": "info" },
-        { "id": "VIN-CON-S11", "texto": "En persona", "emoji": "🤝", "aplica_a": ["P2"], "efecto": "info" },
-        { "id": "VIN-CON-S12", "texto": "Ayudé a alguien", "emoji": "🤲", "aplica_a": ["P3"], "efecto": "info" },
-        { "id": "VIN-CON-S13", "texto": "Alguien me ayudó", "emoji": "🛟", "aplica_a": ["P3"], "efecto": "info" }
+        {
+          "id": "VIN-CON-S1",
+          "texto": "Quise mi espacio",
+          "emoji": "🚪",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "excluye",
+          "excluye": "isla"
+        },
+        {
+          "id": "VIN-CON-S2",
+          "texto": "No tuve tiempo",
+          "emoji": "⌛",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "VIN-CON-S3",
+          "texto": "Nadie disponible",
+          "emoji": "📵",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "VIN-CON-S4",
+          "texto": "Me sentí solo",
+          "emoji": "☁️",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "VIN-CON-S5",
+          "texto": "Evité a alguien",
+          "emoji": "↩️",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "VIN-CON-S6",
+          "texto": "Familia",
+          "emoji": "👨‍👩‍👧",
+          "aplica_a": [
+            "P2",
+            "P3"
+          ],
+          "efecto": "carta",
+          "carta": "Familia"
+        },
+        {
+          "id": "VIN-CON-S7",
+          "texto": "Afectos",
+          "emoji": "💞",
+          "aplica_a": [
+            "P2",
+            "P3"
+          ],
+          "efecto": "carta",
+          "carta": "Afectos"
+        },
+        {
+          "id": "VIN-CON-S8",
+          "texto": "Amistades",
+          "emoji": "🙌",
+          "aplica_a": [
+            "P2",
+            "P3"
+          ],
+          "efecto": "carta",
+          "carta": "Amistades"
+        },
+        {
+          "id": "VIN-CON-S9",
+          "texto": "Comunidad",
+          "emoji": "🏘️",
+          "aplica_a": [
+            "P2",
+            "P3"
+          ],
+          "efecto": "carta",
+          "carta": "Comunidad"
+        },
+        {
+          "id": "VIN-CON-S10",
+          "texto": "Por mensaje o llamada",
+          "emoji": "📱",
+          "aplica_a": [
+            "P2"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "VIN-CON-S11",
+          "texto": "En persona",
+          "emoji": "🤝",
+          "aplica_a": [
+            "P2"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "VIN-CON-S12",
+          "texto": "Ayudé a alguien",
+          "emoji": "🤲",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "VIN-CON-S13",
+          "texto": "Alguien me ayudó",
+          "emoji": "🛟",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "info"
+        }
       ]
     },
     {
-      "id": "PRO-MET", "dimension": "P", "orden": 6, "titulo": "Hoy en mi meta",
+      "id": "PRO-MET",
+      "dimension": "P",
+      "orden": 6,
+      "titulo": "Hoy en mi meta",
       "principal": [
-        { "id": "PRO-MET-P1", "texto": "No avancé", "emoji": "⏸️", "estado": "sin_avance", "valor": 0.2 },
-        { "id": "PRO-MET-P2", "texto": "Avancé algo", "emoji": "📈", "estado": "avance", "valor": 0.6 },
-        { "id": "PRO-MET-P3", "texto": "Avancé bastante", "emoji": "🚀", "estado": "gran_avance", "valor": 1.0 }
+        {
+          "id": "PRO-MET-P1",
+          "texto": "No avancé",
+          "emoji": "⏸️",
+          "estado": "sin_avance",
+          "valor": 0.2
+        },
+        {
+          "id": "PRO-MET-P2",
+          "texto": "Avancé algo",
+          "emoji": "📈",
+          "estado": "avance",
+          "valor": 0.6
+        },
+        {
+          "id": "PRO-MET-P3",
+          "texto": "Avancé bastante",
+          "emoji": "🚀",
+          "estado": "gran_avance",
+          "valor": 1.0
+        }
       ],
       "situacion": [
-        { "id": "PRO-MET-S1", "texto": "No tuve tiempo", "emoji": "⌛", "aplica_a": ["P1"], "efecto": "info" },
-        { "id": "PRO-MET-S2", "texto": "No tuve ganas", "emoji": "🔋", "aplica_a": ["P1"], "efecto": "patron" },
-        { "id": "PRO-MET-S3", "texto": "No sé cómo seguir", "emoji": "🗺️", "aplica_a": ["P1"], "efecto": "patron" },
-        { "id": "PRO-MET-S4", "texto": "Descanso planeado", "emoji": "🌙", "aplica_a": ["P1"], "efecto": "excluye", "excluye": "piloto_automatico" },
-        { "id": "PRO-MET-S5", "texto": "Cambié de plan", "emoji": "🔀", "aplica_a": ["P1", "P2"], "efecto": "info" },
-        { "id": "PRO-MET-S6", "texto": "Surgió algo urgente", "emoji": "⚠️", "aplica_a": ["P1"], "efecto": "info" },
-        { "id": "PRO-MET-S7", "texto": "Aprendí algo", "emoji": "📖", "aplica_a": ["P2", "P3"], "efecto": "carta", "carta": "Aprendizaje" },
-        { "id": "PRO-MET-S8", "texto": "Di un paso pequeño", "emoji": "👣", "aplica_a": ["P2"], "efecto": "info" },
-        { "id": "PRO-MET-S9", "texto": "Disfruté lo que hice", "emoji": "😊", "aplica_a": ["P2", "P3"], "efecto": "carta", "carta": "Disfrute" },
-        { "id": "PRO-MET-S10", "texto": "Me costó arrancar", "emoji": "🐢", "aplica_a": ["P2"], "efecto": "patron" },
-        { "id": "PRO-MET-S11", "texto": "Me distraje", "emoji": "🙈", "aplica_a": ["P2"], "efecto": "info" },
-        { "id": "PRO-MET-S12", "texto": "Di el paso de la semana", "emoji": "🚩", "aplica_a": ["P3"], "efecto": "hito" },
-        { "id": "PRO-MET-S13", "texto": "Alcancé un hito", "emoji": "🏆", "aplica_a": ["P3"], "efecto": "hito" },
-        { "id": "PRO-MET-S14", "texto": "Lo compartí", "emoji": "📣", "aplica_a": ["P3"], "efecto": "info" },
-        { "id": "PRO-MET-S15", "texto": "Tomó más de lo previsto", "emoji": "⏳", "aplica_a": ["P3"], "efecto": "info" }
+        {
+          "id": "PRO-MET-S1",
+          "texto": "No tuve tiempo",
+          "emoji": "⌛",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "PRO-MET-S2",
+          "texto": "No tuve ganas",
+          "emoji": "🔋",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "PRO-MET-S3",
+          "texto": "No sé cómo seguir",
+          "emoji": "🗺️",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "PRO-MET-S4",
+          "texto": "Descanso planeado",
+          "emoji": "🌙",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "excluye",
+          "excluye": "piloto_automatico"
+        },
+        {
+          "id": "PRO-MET-S5",
+          "texto": "Cambié de plan",
+          "emoji": "🔀",
+          "aplica_a": [
+            "P1",
+            "P2"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "PRO-MET-S6",
+          "texto": "Surgió algo urgente",
+          "emoji": "⚠️",
+          "aplica_a": [
+            "P1"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "PRO-MET-S7",
+          "texto": "Aprendí algo",
+          "emoji": "📖",
+          "aplica_a": [
+            "P2",
+            "P3"
+          ],
+          "efecto": "carta",
+          "carta": "Aprendizaje"
+        },
+        {
+          "id": "PRO-MET-S8",
+          "texto": "Di un paso pequeño",
+          "emoji": "👣",
+          "aplica_a": [
+            "P2"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "PRO-MET-S9",
+          "texto": "Disfruté lo que hice",
+          "emoji": "😊",
+          "aplica_a": [
+            "P2",
+            "P3"
+          ],
+          "efecto": "carta",
+          "carta": "Disfrute"
+        },
+        {
+          "id": "PRO-MET-S10",
+          "texto": "Me costó arrancar",
+          "emoji": "🐢",
+          "aplica_a": [
+            "P2"
+          ],
+          "efecto": "patron"
+        },
+        {
+          "id": "PRO-MET-S11",
+          "texto": "Me distraje",
+          "emoji": "🙈",
+          "aplica_a": [
+            "P2"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "PRO-MET-S12",
+          "texto": "Di el paso de la semana",
+          "emoji": "🚩",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "hito"
+        },
+        {
+          "id": "PRO-MET-S13",
+          "texto": "Alcancé un hito",
+          "emoji": "🏆",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "hito"
+        },
+        {
+          "id": "PRO-MET-S14",
+          "texto": "Lo compartí",
+          "emoji": "📣",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "info"
+        },
+        {
+          "id": "PRO-MET-S15",
+          "texto": "Tomó más de lo previsto",
+          "emoji": "⏳",
+          "aplica_a": [
+            "P3"
+          ],
+          "efecto": "info"
+        }
       ]
     }
   ],
-
   "revision": {
     "estabilidad": [
-      { "id": "ESB-GAS", "titulo": "Este mes, mis gastos", "opciones": [
-        { "id": "ESB-GAS-P1", "texto": "Gasto más de lo que entra", "emoji": "📉", "valor": 0.2 },
-        { "id": "ESB-GAS-P2", "texto": "A ras", "emoji": "⚖️", "valor": 0.6 },
-        { "id": "ESB-GAS-P3", "texto": "Me sobra", "emoji": "📈", "valor": 1 } ] },
-      { "id": "ESB-DEU", "titulo": "Mis cuotas de deuda, frente a lo que gano", "opciones": [
-        { "id": "ESB-DEU-P1", "texto": "Más del 40%", "emoji": "🧨", "valor": 0.2 },
-        { "id": "ESB-DEU-P2", "texto": "Entre 20% y 40%", "emoji": "🧾", "valor": 0.6 },
-        { "id": "ESB-DEU-P3", "texto": "Menos del 20% o nada", "emoji": "🕊️", "valor": 1 } ] },
-      { "id": "ESB-AHO", "titulo": "Mi ahorro alcanzaría para", "opciones": [
-        { "id": "ESB-AHO-P1", "texto": "Menos de 1 mes", "emoji": "🫙", "valor": 0.2 },
-        { "id": "ESB-AHO-P2", "texto": "1 a 3 meses", "emoji": "🐷", "valor": 0.6 },
-        { "id": "ESB-AHO-P3", "texto": "Más de 3 meses", "emoji": "🛡️", "valor": 1 } ] },
-      { "id": "ESB-ING", "titulo": "Mi ingreso es", "opciones": [
-        { "id": "ESB-ING-P1", "texto": "Sin ingreso ahora", "emoji": "⭕", "valor": 0.2 },
-        { "id": "ESB-ING-P2", "texto": "Variable", "emoji": "〰️", "valor": 0.6 },
-        { "id": "ESB-ING-P3", "texto": "Fijo", "emoji": "📅", "valor": 1 } ] }
+      {
+        "id": "ESB-GAS",
+        "titulo": "Este mes, mis gastos",
+        "opciones": [
+          {
+            "id": "ESB-GAS-P1",
+            "texto": "Gasto más de lo que entra",
+            "emoji": "📉",
+            "valor": 0.2
+          },
+          {
+            "id": "ESB-GAS-P2",
+            "texto": "A ras",
+            "emoji": "⚖️",
+            "valor": 0.6
+          },
+          {
+            "id": "ESB-GAS-P3",
+            "texto": "Me sobra",
+            "emoji": "📈",
+            "valor": 1
+          }
+        ]
+      },
+      {
+        "id": "ESB-DEU",
+        "titulo": "Mis cuotas de deuda, frente a lo que gano",
+        "opciones": [
+          {
+            "id": "ESB-DEU-P1",
+            "texto": "Más del 40%",
+            "emoji": "🧨",
+            "valor": 0.2
+          },
+          {
+            "id": "ESB-DEU-P2",
+            "texto": "Entre 20% y 40%",
+            "emoji": "🧾",
+            "valor": 0.6
+          },
+          {
+            "id": "ESB-DEU-P3",
+            "texto": "Menos del 20% o nada",
+            "emoji": "🕊️",
+            "valor": 1
+          }
+        ]
+      },
+      {
+        "id": "ESB-AHO",
+        "titulo": "Mi ahorro alcanzaría para",
+        "opciones": [
+          {
+            "id": "ESB-AHO-P1",
+            "texto": "Menos de 1 mes",
+            "emoji": "🫙",
+            "valor": 0.2
+          },
+          {
+            "id": "ESB-AHO-P2",
+            "texto": "1 a 3 meses",
+            "emoji": "🐷",
+            "valor": 0.6
+          },
+          {
+            "id": "ESB-AHO-P3",
+            "texto": "Más de 3 meses",
+            "emoji": "🛡️",
+            "valor": 1
+          }
+        ]
+      },
+      {
+        "id": "ESB-ING",
+        "titulo": "Mi ingreso es",
+        "opciones": [
+          {
+            "id": "ESB-ING-P1",
+            "texto": "Sin ingreso ahora",
+            "emoji": "⭕",
+            "valor": 0.2
+          },
+          {
+            "id": "ESB-ING-P2",
+            "texto": "Variable",
+            "emoji": "〰️",
+            "valor": 0.6
+          },
+          {
+            "id": "ESB-ING-P3",
+            "texto": "Fijo",
+            "emoji": "📅",
+            "valor": 1
+          }
+        ]
+      }
     ],
     "opcionales": [
-      { "id": "SAL-SUS", "titulo": "Esta semana, alcohol u otras sustancias", "consentimiento": "sustancias", "opciones": [
-        { "id": "SAL-SUS-P1", "texto": "Nada", "emoji": "🚫", "estado": "nada" },
-        { "id": "SAL-SUS-P2", "texto": "Ocasional", "emoji": "🍷", "estado": "ocasional" },
-        { "id": "SAL-SUS-P3", "texto": "Frecuente", "emoji": "🔁", "estado": "frecuente" } ] },
-      { "id": "SAL-CHE", "titulo": "Chequeo médico en los últimos 6 meses", "consentimiento": "chequeos", "opciones": [
-        { "id": "SAL-CHE-P1", "texto": "Sí, al día", "emoji": "🩺", "estado": "al_dia" },
-        { "id": "SAL-CHE-P2", "texto": "No todavía", "emoji": "📋", "estado": "pendiente" } ] }
+      {
+        "id": "SAL-SUS",
+        "titulo": "Esta semana, alcohol u otras sustancias",
+        "consentimiento": "sustancias",
+        "opciones": [
+          {
+            "id": "SAL-SUS-P1",
+            "texto": "Nada",
+            "emoji": "🚫",
+            "estado": "nada"
+          },
+          {
+            "id": "SAL-SUS-P2",
+            "texto": "Ocasional",
+            "emoji": "🍷",
+            "estado": "ocasional"
+          },
+          {
+            "id": "SAL-SUS-P3",
+            "texto": "Frecuente",
+            "emoji": "🔁",
+            "estado": "frecuente"
+          }
+        ]
+      },
+      {
+        "id": "SAL-CHE",
+        "titulo": "Chequeo médico en los últimos 6 meses",
+        "consentimiento": "chequeos",
+        "opciones": [
+          {
+            "id": "SAL-CHE-P1",
+            "texto": "Sí, al día",
+            "emoji": "🩺",
+            "estado": "al_dia"
+          },
+          {
+            "id": "SAL-CHE-P2",
+            "texto": "No todavía",
+            "emoji": "📋",
+            "estado": "pendiente"
+          }
+        ]
+      }
     ]
   },
-
   "retos": [
-    { "id": "RET-SUE-01", "dimension": "S", "si": { "carta": "SAL-SUE-P1", "dias": 3 }, "texto": "Esta noche, deja la pantalla 30 minutos antes de dormir." },
-    { "id": "RET-SUE-02", "dimension": "S", "si": { "carta": "SAL-SUE-S1", "dias": 2 }, "texto": "Elige hoy una hora para acostarte y cúmplela." },
-    { "id": "RET-COM-01", "dimension": "S", "si": { "carta": "SAL-COM-P3", "dias": 3 }, "texto": "Mañana, suma una fruta o verdura a una de tus comidas." },
-    { "id": "RET-COM-02", "dimension": "S", "si": { "carta": "SAL-COM-S5", "dias": 3 }, "texto": "Fija una hora para almorzar mañana y respétala." },
-    { "id": "RET-ACT-01", "dimension": "S", "si": { "carta": "SAL-ACT-P1", "dias": 3 }, "texto": "Camina 10 minutos hoy, aunque sea dentro de casa." },
-    { "id": "RET-ACT-02", "dimension": "S", "si": null, "texto": "Hoy usa las escaleras al menos una vez." },
-    { "id": "RET-ANI-01", "dimension": "S", "si": { "carta": "SAL-ANI-P3", "dias": 2 }, "texto": "Tómate 5 minutos sin pantalla y respira lento." },
-    { "id": "RET-ANI-02", "dimension": "S", "si": { "carta": "SAL-ANI-P2", "dias": 3 }, "texto": "Escribe lo que más te presiona y el primer paso pequeño para soltarlo." },
-    { "id": "RET-VIN-01", "dimension": "V", "si": { "carta": "VIN-CON-P1", "dias": 3 }, "texto": "Escríbele hoy a alguien que hace rato no saludas." },
-    { "id": "RET-VIN-02", "dimension": "V", "si": null, "texto": "Llama 5 minutos a alguien de tu familia, o a quien sientas como familia." },
-    { "id": "RET-VIN-03", "dimension": "V", "si": null, "texto": "Haz hoy un favor pequeño a alguien." },
-    { "id": "RET-ESB-01", "dimension": "E", "si": null, "texto": "Anota hoy cada gasto, por pequeño que sea." },
-    { "id": "RET-ESB-02", "dimension": "E", "si": null, "texto": "Revisa un gasto fijo o suscripción que puedas pausar." },
-    { "id": "RET-ESB-03", "dimension": "E", "si": null, "texto": "Separa hoy una cantidad para ahorro, la que puedas." },
-    { "id": "RET-PRO-01", "dimension": "P", "si": { "carta": "PRO-MET-P1", "dias": 3 }, "texto": "Dedica 15 minutos hoy a tu meta. Solo 15." },
-    { "id": "RET-PRO-02", "dimension": "P", "si": { "carta": "PRO-MET-S3", "dias": 1 }, "texto": "Escribe el siguiente paso más pequeño posible de tu meta." },
-    { "id": "RET-PRO-03", "dimension": "P", "si": null, "texto": "Aprende algo de 10 minutos relacionado con tu meta." },
-    { "id": "RET-PRO-04", "dimension": "P", "si": null, "texto": "Cuéntale a alguien en qué vas con tu meta." }
+    {
+      "id": "RET-SUE-01",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-SUE-P1",
+        "dias": 3
+      },
+      "tag": "descanso",
+      "texto": "Esta noche, deja la pantalla 30 minutos antes de dormir."
+    },
+    {
+      "id": "RET-SUE-02",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-SUE-S1",
+        "dias": 2
+      },
+      "tag": "descanso",
+      "texto": "Elige hoy una hora para acostarte y ponle alarma."
+    },
+    {
+      "id": "RET-SUE-03",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-SUE-S4",
+        "dias": 2
+      },
+      "tag": "pantalla",
+      "texto": "Esta noche, deja el celular cargando lejos de la cama."
+    },
+    {
+      "id": "RET-SUE-04",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-SUE-S3",
+        "dias": 2
+      },
+      "tag": "descanso",
+      "texto": "Antes de dormir, 10 minutos de lectura en papel o música suave."
+    },
+    {
+      "id": "RET-COM-01",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-COM-P3",
+        "dias": 3
+      },
+      "tag": "comida",
+      "texto": "Mañana, suma una fruta o verdura a una de tus comidas."
+    },
+    {
+      "id": "RET-COM-02",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-COM-S5",
+        "dias": 2
+      },
+      "tag": "orden",
+      "texto": "Fija una hora para almorzar mañana y ponle alarma."
+    },
+    {
+      "id": "RET-COM-03",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-COM-S9",
+        "dias": 2
+      },
+      "tag": "orden",
+      "texto": "Deja listo hoy algo para comer mañana."
+    },
+    {
+      "id": "RET-COM-04",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-COM-S11",
+        "dias": 2
+      },
+      "tag": "comida",
+      "texto": "Cambia una bebida de mañana por agua."
+    },
+    {
+      "id": "RET-ACT-01",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-ACT-P1",
+        "dias": 3
+      },
+      "tag": "movimiento",
+      "texto": "Camina 10 minutos hoy, aunque sea dentro de casa."
+    },
+    {
+      "id": "RET-ACT-02",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-ACT-S1",
+        "dias": 2
+      },
+      "tag": "movimiento",
+      "texto": "Durante la tarde, cada hora ponte de pie y camina 3 minutos."
+    },
+    {
+      "id": "RET-ACT-03",
+      "dimension": "S",
+      "si": null,
+      "tag": "movimiento",
+      "texto": "Hoy usa las escaleras al menos una vez."
+    },
+    {
+      "id": "RET-ACT-04",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-ACT-P2",
+        "dias": 3
+      },
+      "tag": "movimiento",
+      "texto": "Convierte una caminata de hoy en 20 minutos seguidos."
+    },
+    {
+      "id": "RET-ANI-01",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-ANI-P3",
+        "dias": 2
+      },
+      "tag": "pausa",
+      "texto": "Tómate 5 minutos sin pantalla y respira lento."
+    },
+    {
+      "id": "RET-ANI-02",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-ANI-S1",
+        "dias": 2
+      },
+      "tag": "orden",
+      "texto": "Mañana elige una sola tarea importante del trabajo y empieza por ella."
+    },
+    {
+      "id": "RET-ANI-03",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-ANI-S2",
+        "dias": 2
+      },
+      "tag": "ahorro",
+      "texto": "Escribe tus 3 gastos más grandes del mes: verlos ya ordena la cabeza."
+    },
+    {
+      "id": "RET-ANI-04",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-ANI-S3",
+        "dias": 2
+      },
+      "tag": "orden",
+      "texto": "Divide lo pendiente del estudio en bloques de 25 minutos y haz solo el primero."
+    },
+    {
+      "id": "RET-ANI-05",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-ANI-S4",
+        "dias": 2
+      },
+      "tag": "pausa",
+      "texto": "Busca hoy 10 minutos tranquilos para hablar, o para tomar distancia."
+    },
+    {
+      "id": "RET-ANI-06",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-ANI-S5",
+        "dias": 2
+      },
+      "tag": "pausa",
+      "texto": "En tu próximo trayecto, pon música o un podcast que disfrutes."
+    },
+    {
+      "id": "RET-ANI-07",
+      "dimension": "S",
+      "si": {
+        "carta": "SAL-ANI-P2",
+        "dias": 3
+      },
+      "tag": "pausa",
+      "texto": "Escribe lo que más te presiona y el primer paso pequeño para soltarlo."
+    },
+    {
+      "id": "RET-VIN-01",
+      "dimension": "V",
+      "si": {
+        "carta": "VIN-CON-P1",
+        "dias": 3
+      },
+      "tag": "contacto",
+      "texto": "Escríbele hoy a alguien que hace rato no saludas."
+    },
+    {
+      "id": "RET-VIN-02",
+      "dimension": "V",
+      "si": {
+        "carta": "VIN-CON-S2",
+        "dias": 2
+      },
+      "tag": "contacto",
+      "texto": "Manda un audio de 1 minuto a alguien que quieras."
+    },
+    {
+      "id": "RET-VIN-03",
+      "dimension": "V",
+      "si": {
+        "carta": "VIN-CON-S10",
+        "dias": 3
+      },
+      "tag": "contacto",
+      "texto": "Propón un encuentro en persona esta semana, aunque sea un café corto."
+    },
+    {
+      "id": "RET-VIN-04",
+      "dimension": "V",
+      "si": null,
+      "tag": "contacto",
+      "texto": "Llama 5 minutos a alguien de tu familia, o a quien sientas como familia."
+    },
+    {
+      "id": "RET-VIN-05",
+      "dimension": "V",
+      "si": null,
+      "tag": "ayuda",
+      "texto": "Haz hoy un favor pequeño a alguien."
+    },
+    {
+      "id": "RET-ESB-01",
+      "dimension": "E",
+      "si": {
+        "revision": "ESB-GAS-P1"
+      },
+      "tag": "ahorro",
+      "texto": "Anota hoy cada gasto, por pequeño que sea."
+    },
+    {
+      "id": "RET-ESB-02",
+      "dimension": "E",
+      "si": {
+        "revision": "ESB-DEU-P1"
+      },
+      "tag": "ahorro",
+      "texto": "Haz una lista de tus deudas con su cuota y su tasa: es el primer paso para ordenarlas."
+    },
+    {
+      "id": "RET-ESB-03",
+      "dimension": "E",
+      "si": {
+        "revision": "ESB-AHO-P1"
+      },
+      "tag": "ahorro",
+      "texto": "Separa hoy una cantidad para ahorro, la que puedas."
+    },
+    {
+      "id": "RET-ESB-04",
+      "dimension": "E",
+      "si": null,
+      "tag": "ahorro",
+      "texto": "Revisa un gasto fijo o suscripción que puedas pausar."
+    },
+    {
+      "id": "RET-ESB-05",
+      "dimension": "E",
+      "si": {
+        "sin_revision": true
+      },
+      "tag": "orden",
+      "texto": "Haz la revisión semanal: toma 1 minuto y tu Estabilidad deja de ser estimada."
+    },
+    {
+      "id": "RET-PRO-01",
+      "dimension": "P",
+      "si": {
+        "carta": "PRO-MET-P1",
+        "dias": 3
+      },
+      "tag": "meta",
+      "texto": "Dedica 15 minutos hoy a {destino}. Solo 15."
+    },
+    {
+      "id": "RET-PRO-02",
+      "dimension": "P",
+      "si": {
+        "carta": "PRO-MET-S3",
+        "dias": 1
+      },
+      "tag": "meta",
+      "texto": "Escribe el siguiente paso más pequeño posible para {destino}."
+    },
+    {
+      "id": "RET-PRO-03",
+      "dimension": "P",
+      "si": {
+        "carta": "PRO-MET-S1",
+        "dias": 2
+      },
+      "tag": "orden",
+      "texto": "Agenda 20 minutos de mañana para {destino}."
+    },
+    {
+      "id": "RET-PRO-04",
+      "dimension": "P",
+      "si": {
+        "carta": "PRO-MET-S10",
+        "dias": 2
+      },
+      "tag": "meta",
+      "texto": "Deja listo hoy lo que necesitas para arrancar mañana con {destino}."
+    },
+    {
+      "id": "RET-PRO-05",
+      "dimension": "P",
+      "si": {
+        "carta": "PRO-MET-S11",
+        "dias": 2
+      },
+      "tag": "pantalla",
+      "texto": "Trabaja 20 minutos en {destino} con el celular en otra habitación."
+    },
+    {
+      "id": "RET-PRO-06",
+      "dimension": "P",
+      "si": null,
+      "tag": "aprender",
+      "texto": "Aprende algo de 10 minutos relacionado con {destino}."
+    },
+    {
+      "id": "RET-PRO-07",
+      "dimension": "P",
+      "si": null,
+      "tag": "contacto",
+      "texto": "Cuéntale a alguien cómo vas con {destino}."
+    },
+    {
+      "id": "RET-PRO-08",
+      "dimension": "P",
+      "si": {
+        "ruta": "explorar"
+      },
+      "tag": "meta",
+      "texto": "Anota 3 cosas que hiciste esta semana y te hicieron perder la noción del tiempo."
+    }
   ],
-
   "mensajes_patron": {
-    "SAL-SUE-S1": { "titulo": "Te estás acostando tarde", "texto": "Reto: pon una alarma 30 minutos antes de tu hora de dormir." },
-    "SAL-SUE-S2": { "titulo": "Varias noches interrumpidas", "texto": "Reto: esta noche, cuarto oscuro y sin pantalla. Si sigue pasando, coméntalo con un profesional de salud." },
-    "SAL-SUE-S3": { "titulo": "Te está costando dormirte", "texto": "Reto: esta noche, 20 minutos de algo tranquilo sin pantalla antes de acostarte." },
-    "SAL-SUE-S11": { "titulo": "Duermes, pero amaneces cansado", "texto": "Reto: acuéstate y levántate a la misma hora 3 días. Si sigue igual, vale la pena consultarlo con un profesional de salud." },
-    "SAL-COM-S5": { "titulo": "Comidas a deshoras", "texto": "Reto: fija la hora de tu próxima comida y ponle alarma." },
-    "SAL-COM-S6": { "titulo": "Varios días comiendo poco", "texto": "Reto: deja algo fácil de comer a la mano para mañana. Si sigue, coméntalo con un profesional de salud." },
-    "SAL-COM-S9": { "titulo": "Te estás saltando comidas", "texto": "Reto: prepara desde hoy algo para llevar mañana." },
-    "SAL-COM-S11": { "titulo": "Bastante dulce o gaseosa", "texto": "Reto: cambia una bebida de mañana por agua." },
-    "SAL-COM-S12": { "titulo": "Varios días sin apetito", "texto": "Reto: cuéntale a alguien de confianza cómo vas. Si sigue, vale la pena consultarlo con un profesional de salud." },
-    "SAL-COM-S13": { "titulo": "Varios días comiendo de más", "texto": "Reto: en la próxima comida, sírvete y no repitas; sin culpas, solo observa cómo te sientes." },
-    "SAL-ACT-S1": { "titulo": "Muchas horas sentado", "texto": "Reto: ponte de pie y camina 3 minutos cada hora durante la tarde." },
-    "SAL-ACT-S6": { "titulo": "Pocas ganas de moverte", "texto": "Reto: solo 5 minutos de caminata hoy. Si te provoca seguir, sigue." },
-    "SAL-ACT-S17": { "titulo": "Terminas con molestias", "texto": "Reto: baja la intensidad la próxima vez. Si la molestia sigue, consúltalo con un profesional de salud." },
-    "SAL-ANI-S1": { "titulo": "El trabajo te está pesando", "texto": "Reto: mañana elige una sola tarea importante y empieza por ella." },
-    "SAL-ANI-S2": { "titulo": "El dinero te tiene presionado", "texto": "Reto: haz la revisión del domingo; poner los números en orden ya baja la presión." },
-    "SAL-ANI-S3": { "titulo": "El estudio te está pesando", "texto": "Reto: divide lo pendiente en bloques de 25 minutos y haz solo el primero." },
-    "SAL-ANI-S4": { "titulo": "Tensión en casa o en pareja", "texto": "Reto: busca hoy 10 minutos tranquilos para hablar o para tomar distancia." },
-    "SAL-ANI-S6": { "titulo": "Tu salud te tiene preocupado", "texto": "Reto: agenda una cita con tu EPS o un profesional de salud esta semana." },
-    "VIN-CON-S3": { "titulo": "Nadie disponible estos días", "texto": "Reto: escríbele hoy a alguien con quien hace rato no hablas." },
-    "VIN-CON-S4": { "titulo": "Te has sentido solo", "texto": "Reto: escríbele hoy a tu persona SOS. Si necesitas hablar ya, la Línea 106 te escucha gratis, 24 horas." },
-    "PRO-MET-S2": { "titulo": "Pocas ganas con tu meta", "texto": "Reto: 10 minutos hoy con lo más fácil de tu meta." },
-    "PRO-MET-S3": { "titulo": "No sabes cómo seguir", "texto": "Reto: escribe el siguiente paso más pequeño posible, aunque parezca obvio." },
-    "PRO-MET-S10": { "titulo": "Te cuesta arrancar", "texto": "Reto: deja listo hoy lo que necesitas para empezar mañana." }
+    "SAL-SUE-S1": {
+      "titulo": "Te estás acostando tarde",
+      "texto": "Reto: pon una alarma 30 minutos antes de tu hora de dormir."
+    },
+    "SAL-SUE-S2": {
+      "titulo": "Varias noches interrumpidas",
+      "texto": "Reto: esta noche, cuarto oscuro y sin pantalla. Si sigue pasando, coméntalo con un profesional de salud."
+    },
+    "SAL-SUE-S3": {
+      "titulo": "Te está costando dormirte",
+      "texto": "Reto: esta noche, 20 minutos de algo tranquilo sin pantalla antes de acostarte."
+    },
+    "SAL-SUE-S11": {
+      "titulo": "Duermes, pero amaneces cansado",
+      "texto": "Reto: acuéstate y levántate a la misma hora 3 días. Si sigue igual, vale la pena consultarlo con un profesional de salud."
+    },
+    "SAL-COM-S5": {
+      "titulo": "Comidas a deshoras",
+      "texto": "Reto: fija la hora de tu próxima comida y ponle alarma."
+    },
+    "SAL-COM-S6": {
+      "titulo": "Varios días comiendo poco",
+      "texto": "Reto: deja algo fácil de comer a la mano para mañana. Si sigue, coméntalo con un profesional de salud."
+    },
+    "SAL-COM-S9": {
+      "titulo": "Te estás saltando comidas",
+      "texto": "Reto: prepara desde hoy algo para llevar mañana."
+    },
+    "SAL-COM-S11": {
+      "titulo": "Bastante dulce o gaseosa",
+      "texto": "Reto: cambia una bebida de mañana por agua."
+    },
+    "SAL-COM-S12": {
+      "titulo": "Varios días sin apetito",
+      "texto": "Reto: cuéntale a alguien de confianza cómo vas. Si sigue, vale la pena consultarlo con un profesional de salud."
+    },
+    "SAL-COM-S13": {
+      "titulo": "Varios días comiendo de más",
+      "texto": "Reto: en la próxima comida, sírvete y no repitas; sin culpas, solo observa cómo te sientes."
+    },
+    "SAL-ACT-S1": {
+      "titulo": "Muchas horas sentado",
+      "texto": "Reto: ponte de pie y camina 3 minutos cada hora durante la tarde."
+    },
+    "SAL-ACT-S6": {
+      "titulo": "Pocas ganas de moverte",
+      "texto": "Reto: solo 5 minutos de caminata hoy. Si te provoca seguir, sigue."
+    },
+    "SAL-ACT-S17": {
+      "titulo": "Terminas con molestias",
+      "texto": "Reto: baja la intensidad la próxima vez. Si la molestia sigue, consúltalo con un profesional de salud."
+    },
+    "SAL-ANI-S1": {
+      "titulo": "El trabajo te está pesando",
+      "texto": "Reto: mañana elige una sola tarea importante y empieza por ella."
+    },
+    "SAL-ANI-S2": {
+      "titulo": "El dinero te tiene presionado",
+      "texto": "Reto: haz la revisión del domingo; poner los números en orden ya baja la presión."
+    },
+    "SAL-ANI-S3": {
+      "titulo": "El estudio te está pesando",
+      "texto": "Reto: divide lo pendiente en bloques de 25 minutos y haz solo el primero."
+    },
+    "SAL-ANI-S4": {
+      "titulo": "Tensión en casa o en pareja",
+      "texto": "Reto: busca hoy 10 minutos tranquilos para hablar o para tomar distancia."
+    },
+    "SAL-ANI-S6": {
+      "titulo": "Tu salud te tiene preocupado",
+      "texto": "Reto: agenda una cita con tu EPS o un profesional de salud esta semana."
+    },
+    "VIN-CON-S3": {
+      "titulo": "Nadie disponible estos días",
+      "texto": "Reto: escríbele hoy a alguien con quien hace rato no hablas."
+    },
+    "VIN-CON-S4": {
+      "titulo": "Te has sentido solo",
+      "texto": "Reto: escríbele hoy a tu persona SOS. Si necesitas hablar ya, la Línea 106 te escucha gratis, 24 horas."
+    },
+    "PRO-MET-S2": {
+      "titulo": "Pocas ganas con tu meta",
+      "texto": "Reto: 10 minutos hoy con lo más fácil de tu meta."
+    },
+    "PRO-MET-S3": {
+      "titulo": "No sabes cómo seguir",
+      "texto": "Reto: escribe el siguiente paso más pequeño posible, aunque parezca obvio."
+    },
+    "PRO-MET-S10": {
+      "titulo": "Te cuesta arrancar",
+      "texto": "Reto: deja listo hoy lo que necesitas para empezar mañana."
+    }
   },
-
   "ayuda": {
     "verificado": "2026-12-04",
     "lineas": [
-      { "nombre": "Emergencias", "numero": "123", "detalle": "Urgencias, incluidas las de salud mental. Úsala si hay riesgo para tu vida o la de alguien." },
-      { "nombre": "Línea 106", "numero": "106", "detalle": "Escucha y apoyo en salud mental, gratis, 24 horas. En Bogotá la atiende la Secretaría Distrital de Salud; en el resto del país, la línea nacional del Ministerio de Salud." },
-      { "nombre": "Línea 106 Bogotá por WhatsApp", "numero": "3007548933", "detalle": "Chat de la Línea 106 de Bogotá.", "whatsapp": true }
+      {
+        "nombre": "Emergencias",
+        "numero": "123",
+        "detalle": "Urgencias, incluidas las de salud mental. Úsala si hay riesgo para tu vida o la de alguien."
+      },
+      {
+        "nombre": "Línea 106",
+        "numero": "106",
+        "detalle": "Escucha y apoyo en salud mental, gratis, 24 horas. En Bogotá la atiende la Secretaría Distrital de Salud; en el resto del país, la línea nacional del Ministerio de Salud."
+      },
+      {
+        "nombre": "Línea 106 Bogotá por WhatsApp",
+        "numero": "3007548933",
+        "detalle": "Chat de la Línea 106 de Bogotá.",
+        "whatsapp": true
+      }
     ]
+  },
+  "niveles": [
+    {
+      "id": "cuarzo",
+      "nombre": "Cuarzo",
+      "min": 0,
+      "color": "#D9C3CB"
+    },
+    {
+      "id": "amatista",
+      "nombre": "Amatista",
+      "min": 30,
+      "color": "#9B7BD4"
+    },
+    {
+      "id": "esmeralda",
+      "nombre": "Esmeralda",
+      "min": 45,
+      "color": "#3BAE7E"
+    },
+    {
+      "id": "zafiro",
+      "nombre": "Zafiro",
+      "min": 60,
+      "color": "#5B8FE0"
+    },
+    {
+      "id": "diamante",
+      "nombre": "Diamante",
+      "min": 75,
+      "color": "#E4EEF3"
+    }
+  ],
+  "avatar": {
+    "umbral_alto": 0.6,
+    "umbral_bajo": 0.4,
+    "frases": {
+      "inicio": "Acabamos de empezar. Cada día que registres me ayuda a conocerte mejor.",
+      "sin_registro": "¿Cómo te fue hoy? Registra tu día y te muestro cómo quedamos.",
+      "brillando": "¡Estamos brillando! Cuidemos la racha.",
+      "S": "Ando con poca energía. Cuidar el sueño y moverte un poco nos haría brillar.",
+      "V": "Me siento un poco sola. Escribirle a alguien nos daría brillo.",
+      "E": "Mi base está floja. Ordenar un poco las cuentas nos daría firmeza.",
+      "P": "Perdí un poco el rumbo. Un paso pequeño hacia tu meta y lo retomamos.",
+      "sueno": "Tengo sueño… anoche dormimos poco."
+    }
   }
 }
