@@ -1,5 +1,5 @@
 {
-  "version": "1.5",
+  "version": "1.5.1",
   "parametros": {
     "umbral_patron": 3,
     "patrimonio": 500,

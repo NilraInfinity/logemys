@@ -791,7 +791,9 @@
   }
 
   /* ---------- pantalla 12: perfil ---------- */
-  function perfil() {
+  let tabPerfil = 'tu', subDatos = 'info';
+  function perfil(tab) {
+    if (tab) tabPerfil = tab;
     if (!D.visto.perfil) { D.visto.perfil = hoy(); save(); revisarPrincipal(); }
     const p = D.perfil, nv = nivelXP(xpTotal()), habs = habilidades(), f = hoy(), dp = D.datos_personales || {};
     const res = D.registros.length ? calcular(f) : null, sem = res || (D.semanas.length ? D.semanas[D.semanas.length - 1] : null);
@@ -803,34 +805,48 @@
     const aprendiDias = D.registros.filter(r => tiene(r, 'PRO-MET-S7')).length;
     const logrados = C.progreso.desbloqueos.filter(d => d.activo && nv.n >= d.nivel);
     const rutas = [['explorar', '🧭 Explorar'], ['arrancar', '🚩 Arrancar'], ['sostener', '🛤️ Sostener']];
+    const secciones = {
+      tu: () => bloqueDimensiones(sem) + (sem ? '' : '<div class="vacio">Registra tu primer día para ver tus dimensiones.</div>'),
+      datos: () =>
+        '<div class="seg"><button class="' + (subDatos === 'info' ? 'on' : '') + '" data-sub="info">Información</button><button class="' + (subDatos === 'salud' ? 'on' : '') + '" data-sub="salud">Datos de salud</button></div>' +
+        (subDatos === 'salud' ? bloqueDatosPersonales(dp) + bloqueRutas() :
+        '<div class="panel stack" style="gap:8px">' +
+          '<label class="small">Nombre o apodo<input type="text" id="apodo" maxlength="20" value="' + esc(p.apodo) + '"></label>' +
+          '<p class="small">Tu meta ahora</p><div class="chk-ops">' + rutas.map(r => '<button class="pill sm2' + (p.ruta_proposito === r[0] ? ' sel' : '') + '" data-ruta="' + r[0] + '">' + r[1] + '</button>').join('') + '</div>' +
+          '<label class="small">Tu destino (opcional)<input type="text" id="destino" maxlength="60" placeholder="Terminar mi carrera" value="' + esc(p.destino || '') + '"></label>' +
+          '<label class="small">Número de tu persona SOS (opcional)<input type="tel" id="sostel" inputmode="tel" value="' + esc(p.sos_tel || '') + '"></label>' +
+          '<p class="tiny">Tu código de probador no cambia aunque cambies tu nombre.</p>' +
+          '<button class="btn" id="guardar" style="min-height:46px">Guardar cambios</button></div>'),
+      habilidades: () =>
+        '<p class="lab">Habilidades</p><div class="panel"><div class="habs">' + habs.map(h =>
+          '<div class="hab"><span class="e">' + h.emoji + '</span><span class="grow"><span class="row between"><b class="small">' + esc(h.nombre) + '</b><span class="tiny">Nv ' + h.n + '</span></span><span class="barra-p"><i style="width:' + h.pct + '%"></i></span></span></div>').join('') +
+          '</div><p class="tiny" style="margin-top:8px">Suben con las misiones del día y las misiones extra de cada tipo.</p></div>' +
+        '<p class="lab">Mejoras</p><div class="panel">' + logrados.map(d => '<p class="small" style="margin:3px 0">✅ ' + esc(d.nombre) + '</p>').join('') +
+          (D.gemas.adornos.length ? '<p class="small" style="margin-top:6px">✨ Adornos: ' + esc(D.gemas.adornos.map(id => (C.adornos.find(a => a.id === id) || {}).nombre).join(', ')) + '</p>' : '') + '</div>',
+      coleccion: () =>
+        '<p class="lab">Colección de gemas</p><div class="panel"><div class="coleccion">' +
+          C.niveles.map(n => '<span><i style="background:' + n.color + '"></i>' + esc(n.nombre) + '</span>').join('') +
+          (C.gemas_especiales || []).map(g => { const ok = D.descubiertas.some(d => d.id === g.id); return '<span' + (ok ? '' : ' class="oculta"') + '><i style="background:' + (ok ? g.color : 'var(--line2)') + '"></i>' + (ok ? esc(g.nombre) : '???') + '</span>'; }).join('') +
+          '</div><p class="tiny" style="margin-top:6px">' + C.niveles.length + ' gemas según tu semana + gemas escondidas por condiciones especiales. Descubiertas: ' + D.descubiertas.length + ' de ' + (C.gemas_especiales || []).length + '.</p></div>' +
+        '<p class="lab">Conocimientos</p><div class="panel"><p class="small">📖 Días en que aprendiste algo: <b>' + aprendiDias + '</b></p>' +
+          (notas.length ? notas.map(l => '<p class="small muted" style="margin-top:4px">· ' + esc(l.nota) + ' <span class="tiny">(' + esc(fechaLarga(l.fecha)) + ')</span></p>').join('') : '<p class="tiny" style="margin-top:4px">Usa «Hice algo extra → Aprendí algo» con una nota para guardar lo que aprendes.</p>') + '</div>',
+      vinculos: () =>
+        '<p class="lab">Relaciones y vínculos</p><div class="panel">' +
+          '<p class="small">🛟 Persona SOS: <b>' + (p.sos ? 'Sí' : 'Aún no') + '</b> · 🏡 Familia o similar: <b>' + (p.familiar ? 'Sí' : 'Aún no') + '</b></p>' +
+          pv.cartas.map(id => '<p class="small" style="margin-top:6px">' + esc(IDX[id].card.emoji + ' ' + IDX[id].card.texto) + ': ' + icoEstado[estadoCarta(id)] + '</p>').join('') +
+          '<p class="tiny" style="margin-top:8px">Esta semana, según tus cartas. No tener pareja no resta.</p></div>'
+    };
+    const tabs = [['tu', '👤', 'Tú'], ['datos', '✏️', 'Datos'], ['habilidades', '⭐', 'Habilidades'], ['coleccion', '💎', 'Colección'], ['vinculos', '🤝', 'Vínculos']];
+    if (!secciones[tabPerfil]) tabPerfil = 'tu';
     render(
       '<div class="top"><button class="back" id="back" aria-label="Volver">←</button>' + brand() + '<span class="chip gold">Nivel ' + nv.n + '</span></div>' +
-      '<div class="panel perfil-top"><div class="avatar">' + avatarSVG(st, 84) + '</div><div><h2>' + esc(p.apodo) + '</h2><p class="small muted">Código ' + esc(p.id_probador) + ' · ' + nv.xp + ' XP</p></div></div>' +
-      bloqueDimensiones(sem) +
-      '<p class="lab">Tu información</p><div class="panel stack" style="gap:8px">' +
-        '<label class="small">Nombre o apodo<input type="text" id="apodo" maxlength="20" value="' + esc(p.apodo) + '"></label>' +
-        '<p class="small">Tu meta ahora</p><div class="chk-ops">' + rutas.map(r => '<button class="pill sm2' + (p.ruta_proposito === r[0] ? ' sel' : '') + '" data-ruta="' + r[0] + '">' + r[1] + '</button>').join('') + '</div>' +
-        '<label class="small">Tu destino (opcional)<input type="text" id="destino" maxlength="60" placeholder="Terminar mi carrera" value="' + esc(p.destino || '') + '"></label>' +
-        '<label class="small">Número de tu persona SOS (opcional)<input type="tel" id="sostel" inputmode="tel" value="' + esc(p.sos_tel || '') + '"></label>' +
-        '<p class="tiny">Tu código de probador no cambia aunque cambies tu nombre.</p>' +
-        '<button class="btn" id="guardar" style="min-height:46px">Guardar cambios</button></div>' +
-      '<p class="lab">Habilidades</p><div class="panel stack" style="gap:10px">' + habs.map(h =>
-        '<div class="hab"><span class="e">' + h.emoji + '</span><span class="grow"><span class="row between"><b class="small">' + esc(h.nombre) + '</b><span class="tiny">Nv ' + h.n + '</span></span><span class="barra-p"><i style="width:' + h.pct + '%"></i></span></span></div>').join('') +
-        '<p class="tiny">Suben con las misiones del día y las misiones extra de cada tipo.</p></div>' +
-      '<p class="lab">Mejoras</p><div class="panel">' + logrados.map(d => '<p class="small" style="margin:3px 0">✅ ' + esc(d.nombre) + '</p>').join('') +
-        (D.gemas.adornos.length ? '<p class="small" style="margin-top:6px">✨ Adornos: ' + esc(D.gemas.adornos.map(id => (C.adornos.find(a => a.id === id) || {}).nombre).join(', ')) + '</p>' : '') + '</div>' +
-      '<p class="lab">Colección de gemas</p><div class="panel"><div class="coleccion">' +
-        C.niveles.map(n => '<span><i style="background:' + n.color + '"></i>' + esc(n.nombre) + '</span>').join('') +
-        (C.gemas_especiales || []).map(g => { const ok = D.descubiertas.some(d => d.id === g.id); return '<span' + (ok ? '' : ' class="oculta"') + '><i style="background:' + (ok ? g.color : 'var(--line2)') + '"></i>' + (ok ? esc(g.nombre) : '???') + '</span>'; }).join('') +
-        '</div><p class="tiny" style="margin-top:6px">' + C.niveles.length + ' gemas según tu semana + gemas escondidas por condiciones especiales. Descubiertas: ' + D.descubiertas.length + ' de ' + (C.gemas_especiales || []).length + '.</p></div>' +
-      '<p class="lab">Conocimientos</p><div class="panel"><p class="small">📖 Días en que aprendiste algo: <b>' + aprendiDias + '</b></p>' +
-        (notas.length ? notas.map(l => '<p class="small muted" style="margin-top:4px">· ' + esc(l.nota) + ' <span class="tiny">(' + esc(fechaLarga(l.fecha)) + ')</span></p>').join('') : '<p class="tiny" style="margin-top:4px">Usa «Hice algo extra → Aprendí algo» con una nota para guardar lo que aprendes.</p>') + '</div>' +
-      '<p class="lab">Relaciones y vínculos</p><div class="panel">' +
-        '<p class="small">🛟 Persona SOS: <b>' + (p.sos ? 'Sí' : 'Aún no') + '</b> · 🏡 Familia o similar: <b>' + (p.familiar ? 'Sí' : 'Aún no') + '</b></p>' +
-        pv.cartas.map(id => '<p class="small" style="margin-top:4px">' + esc(IDX[id].card.emoji + ' ' + IDX[id].card.texto) + ': ' + icoEstado[estadoCarta(id)] + '</p>').join('') +
-        '<p class="tiny" style="margin-top:6px">Esta semana, según tus cartas. No tener pareja no resta.</p></div>' +
-      bloqueDatosPersonales(dp) + bloqueRutas());
-    on('#back', 'click', inicio);
+      '<div class="panel perfil-top"><div class="avatar">' + avatarSVG(st, 64) + '</div><div><h2>' + esc(p.apodo) + '</h2><p class="small muted">Código ' + esc(p.id_probador) + ' · ' + nv.xp + ' XP</p></div></div>' +
+      '<div class="perfil-cuerpo">' + secciones[tabPerfil]() + '</div>' +
+      '<nav class="tabs" aria-label="Secciones del perfil">' + tabs.map(t => '<button class="tab' + (t[0] === tabPerfil ? ' on' : '') + '" data-tab="' + t[0] + '" aria-current="' + (t[0] === tabPerfil) + '"><span aria-hidden="true">' + t[1] + '</span><small>' + t[2] + '</small></button>').join('') + '</nav>');
+    app.firstElementChild.classList.add('con-tabs');
+    on('[data-tab]', 'click', e => perfil(e.currentTarget.dataset.tab));
+    on('[data-sub]', 'click', e => { subDatos = e.currentTarget.dataset.sub; perfil(); });
+    on('#back', 'click', () => { tabPerfil = 'tu'; inicio(); });
     on('[data-ruta]', 'click', e => { app.querySelectorAll('[data-ruta]').forEach(b => b.classList.toggle('sel', b === e.currentTarget)); });
     on('#guardar', 'click', () => {
       const ap = document.getElementById('apodo').value.trim();
@@ -871,7 +887,7 @@
   }
   function bloqueDatosPersonales(dp) {
     const tiene = !!D.datos_personales;
-    return '<p class="lab">Datos personales (opcional)</p><div class="panel stack" style="gap:8px">' +
+    return '<div class="panel stack" style="gap:8px"><p class="small"><b>Datos personales (opcional)</b></p>' +
       '<div class="dp">' + C.perfil.datos_personales.map(x => '<label class="small">' + esc(x.nombre) + ' (' + esc(x.unidad) + ')<input type="number" inputmode="decimal" id="dp_' + x.id + '" min="' + x.min + '" max="' + x.max + '" value="' + esc(dp[x.id] || '') + '"></label>').join('') + '</div>' +
       '<label class="check small"><input type="checkbox" id="consdp"' + (tiene ? ' checked' : '') + '><span>' + esc(C.perfil.consentimiento.texto) + '</span></label>' +
       (tiene ? '<p class="tiny">Autorizaste el ' + esc(fechaLarga(D.datos_personales.consentimiento ? D.datos_personales.consentimiento.fecha : D.datos_personales.actualizado)) + '. Borrar tus datos también retira la autorización.</p>' : '') +

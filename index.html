@@ -175,6 +175,22 @@ button.chip{font:inherit;font-size:14px;font-weight:700;cursor:pointer;min-heigh
 .hist span{width:100%;border-radius:6px 6px 2px 2px;border:1px solid var(--line2)}
 .hist small{font-size:10px;color:var(--muted)}
 /* Perfil */
+.habs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.habs .hab .e{font-size:18px;width:22px}
+.hab .tiny{white-space:nowrap;margin-left:4px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg button{appearance:none;border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--muted);border-radius:9px;min-height:40px;cursor:pointer}
+.seg button.on{background:var(--acc-bg);color:var(--ink)}
+.con-tabs .perfil-cuerpo{flex:1;display:flex;flex-direction:column;gap:10px}
+.con-tabs .perfil-top{padding:10px 14px}
+.con-tabs .perfil-top h2{font-size:20px}
+.tabs{position:sticky;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;background:var(--bg);
+  padding:8px 0 calc(env(safe-area-inset-bottom) + 4px);margin-bottom:calc(-1 * env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.tab{appearance:none;background:var(--card);border:1px solid var(--line);border-radius:12px;font:inherit;color:var(--ink);cursor:pointer;min-height:54px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:18px;line-height:1}
+.tab small{font-size:10px;color:var(--muted)}
+.tab.on{background:var(--acc-bg);border:2px solid var(--acc-line)}
+.tab.on small{color:var(--ink);font-weight:700}
 label.check.small{font-size:13px;line-height:1.4;color:var(--muted)}
 .brandbtn{appearance:none;background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--ink);cursor:pointer;min-height:40px}
 .perfil-top{display:flex;align-items:center;gap:14px}
