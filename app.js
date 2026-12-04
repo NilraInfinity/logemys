@@ -912,7 +912,7 @@
       (pm ? '<div class="panel"><p class="small" style="font-weight:650">' + esc(pm.titulo) + '</p><p class="small muted" style="margin-top:4px">' + esc(pm.texto) + '</p></div>' : '') +
       '<div class="panel gold"><div class="row between"><p class="small gold-t">💎 ' + esc(principalDef(mp).titulo) + '</p><span class="tiny">' + (mp.completada ? '✓ Cumplida' : prog + ' de ' + mp.meta) + '</span></div>' +
         '<span class="barra-p" style="margin-top:8px"><i style="width:' + Math.round(100 * prog / mp.meta) + '%"></i></span>' +
-        '<p class="tiny" style="margin-top:6px">Mañana Gemys te tendrá misiones nuevas desde las 5 a. m.</p></div>' +
+        '</div>' +
       '<div class="spacer"></div><button class="btn" id="ok">Ir al inicio</button>');
     on('#ok', 'click', inicio);
   }
