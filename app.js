@@ -512,7 +512,13 @@
     const A = C.avatar, hi = A.umbral_alto, lo = A.umbral_bajo;
     const base = nivelDe(sem.M), esp = gemaEspecial(), rubi = !!esp;
     const ultimo = D.registros[D.registros.length - 1];
-    const dormido = ultimo && diffDays(ultimo.fecha, hoy()) <= 1 && tiene(ultimo, 'SAL-SUE-P1');
+    // Con sueño solo si durmió poco y aún no se ha activado hoy: se despierta al mediodía, con un check-in con energía,
+    // o al cumplir una misión o una misión extra de movimiento o descanso.
+    const f0 = hoy(), chk0 = (D.checkins || []).find(c => c.fecha === f0);
+    const activo = (D.misiones || []).some(m => m.fecha === f0 && m.hecha && ['movimiento', 'descanso'].includes((misionPorId(m.id) || {}).tag)) ||
+      (D.libres || []).some(l => l.fecha === f0 && l.tags.some(t => ['movimiento', 'descanso'].includes(t)));
+    const durmioPoco = ultimo && tiene(ultimo, 'SAL-SUE-P1') && (ultimo.fecha === addDays(f0, -1) || (ultimo.fecha === f0 && horaActual() >= 18));
+    const dormido = durmioPoco && !activo && !(chk0 && chk0.estado !== 'agotado') && (horaActual() < 12 || horaActual() >= 21);
     const frena = ['S', 'V', 'E', 'P'].filter(k => !(k === 'E' && sem.sinE)).sort((a, b) => sem[a] - sem[b])[0];
     let frase;
     if (!reg) frase = A.frases.sin_registro;
