@@ -283,6 +283,8 @@ button.panel{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
 .link-in{appearance:none;background:none;border:0;padding:0;font:inherit;font-size:11px;color:var(--gold);font-weight:700;text-decoration:underline;cursor:pointer}
 .pill.sm{padding:7px 12px;min-height:36px;font-size:13px;flex:none}
 .pill.sm2{padding:8px 10px;min-height:40px;font-size:13px;background:var(--card);color:var(--ink);border:1px solid var(--line2)}
+.pill.sel,.pill.sm2.sel{background:var(--acc-bg);border:2px solid var(--acc-line);color:var(--ink);font-weight:800}
+.pill.sm2.sel::after{content:' ✓';color:var(--acc-line)}
 .pill.off{opacity:.5}
 .chk{border-top:1px solid var(--line);padding-top:8px}
 .chk-ops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
