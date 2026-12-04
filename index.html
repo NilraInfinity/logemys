@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Logemys</title>
+<meta name="description" content="Logemys: un juego de cartas para mirar tu semana. Prototipo de prueba.">
+<meta name="theme-color" content="#F4EFE6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121518" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Logemys">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#F4EFE6; --ink:#1C1F23; --muted:#5E625F; --soft:#8A8D88;
+  --card:#FFFFFF; --line:#DDD6C9; --line2:#C9C0B0;
+  --acc:#2D6A56; --acc-ink:#FFFFFF; --acc-bg:#E1EEE8; --acc-line:#2D6A56;
+  --warn:#9A5B12; --warn-bg:#FBEEDC; --dan:#A3302A; --dan-bg:#F9E4E2;
+  --r:14px; --shadow:0 1px 0 rgba(28,31,35,.06), 0 6px 18px -10px rgba(28,31,35,.25);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#121518; --ink:#ECEAE5; --muted:#A9ABA6; --soft:#7E817C;
+  --card:#1C2024; --line:#2B3035; --line2:#3A4046;
+  --acc:#7CC6A9; --acc-ink:#0E1A15; --acc-bg:#173229; --acc-line:#7CC6A9;
+  --warn:#E8B66B; --warn-bg:#33270F; --dan:#F08C84; --dan-bg:#3A1C1A;
+  --shadow:0 1px 0 rgba(0,0,0,.3), 0 8px 20px -12px rgba(0,0,0,.6);
+}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 18px)}
+h1,h2,h3,p{margin:0}
+h1{font-size:28px;line-height:1.1;font-weight:700;letter-spacing:-.01em}
+h2{font-size:22px;line-height:1.15;font-weight:700}
+h3{font-size:16px;font-weight:600}
+.muted{color:var(--muted)} .small{font-size:13px} .tiny{font-size:12px;color:var(--soft)}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.grow{flex:1}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px}
+.brand{font-weight:700;letter-spacing:.01em;display:flex;align-items:center;gap:8px;font-size:16px}
+.brand i{width:16px;height:20px;border-radius:4px;background:var(--acc);display:inline-block;transform:rotate(-8deg);box-shadow:6px 0 0 -1px var(--line2)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:14px;font-weight:600;white-space:nowrap}
+.btn{appearance:none;border:0;border-radius:12px;min-height:50px;padding:12px 16px;font:inherit;font-weight:650;font-size:16px;cursor:pointer;width:100%;
+  background:var(--acc);color:var(--acc-ink);display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.sec{background:var(--card);color:var(--ink);border:1px solid var(--line2);font-weight:600}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500;min-height:46px}
+.btn.dan{background:var(--dan-bg);color:var(--dan);border:1px solid var(--dan)}
+.btn:active{transform:scale(.985)}
+.btn:focus-visible,.carta:focus-visible,.link:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.link{appearance:none;background:none;border:0;padding:8px 4px;font:inherit;color:var(--muted);cursor:pointer;min-height:44px}
+.back{appearance:none;background:none;border:0;font:inherit;font-size:22px;width:44px;height:44px;margin-left:-10px;color:var(--ink);cursor:pointer}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow)}
+.panel.acc{border-color:var(--acc-line);background:var(--acc-bg);box-shadow:none}
+.panel.warn{border-color:transparent;background:var(--warn-bg);box-shadow:none}
+.lab{font-size:13px;color:var(--muted);margin:2px 0 -4px}
+.err{font-size:13px;color:var(--dan);min-height:18px}
+.spacer{flex:1;min-height:12px}
+input[type=text],input[type=tel]{width:100%;font:inherit;font-size:17px;padding:13px 14px;border-radius:12px;border:1px solid var(--line2);background:var(--card);color:var(--ink)}
+label.check{display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:1.45;cursor:pointer}
+label.check input{width:22px;height:22px;margin-top:1px;accent-color:var(--acc);flex:none}
+
+/* Cartas */
+.mazo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.mazo.dos{grid-template-columns:repeat(2,minmax(0,1fr))}
+.carta{appearance:none;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line2);border-radius:14px;
+  aspect-ratio:3/4;padding:8px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;cursor:pointer;
+  box-shadow:var(--shadow);transition:transform .12s ease, background .12s ease, border-color .12s ease}
+.carta .e{font-size:30px;line-height:1}
+.carta .t{font-size:13px;line-height:1.25;font-weight:550}
+.carta.sit{aspect-ratio:auto;min-height:92px}
+.carta.sit .e{font-size:24px}
+.carta[aria-pressed=true]{background:var(--acc-bg);border:2px solid var(--acc-line);transform:translateY(-3px);padding:7px 5px}
+.mazo.dos .carta{aspect-ratio:auto;min-height:110px}
+.vacio{border:1px dashed var(--line2);border-radius:14px;padding:18px;text-align:center;color:var(--soft);font-size:14px}
+.prog{display:flex;gap:4px}.prog span{flex:1;height:5px;border-radius:3px;background:var(--line)}.prog span.on{background:var(--acc)}
+
+/* Inicio */
+.score{text-align:center;padding:20px 16px 18px}
+.score .n{font-size:56px;line-height:1;font-weight:750;letter-spacing:-.02em;margin:6px 0 6px;font-variant-numeric:tabular-nums}
+.delta{font-size:14px;font-weight:600}
+.delta.up{color:var(--acc)} .delta.down{color:var(--warn)}
+.dims{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.dim{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 4px;text-align:center}
+.dim .f{font-size:26px;line-height:1.1}
+.dim .d{font-size:12px;color:var(--muted);margin-top:4px}
+.menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.menu .btn{min-height:64px;flex-direction:column;gap:2px;font-size:13px;font-weight:600;padding:8px}
+.menu .btn span:first-child{font-size:20px}
+.badge{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warn);margin-left:4px;vertical-align:middle}
+
+/* Fan de bienvenida */
+.fan{position:relative;height:190px;margin:8px 0 4px}
+.fan .carta{position:absolute;left:50%;top:14px;width:112px;aspect-ratio:3/4;pointer-events:none}
+.fan .carta .e{font-size:40px}
+.fan .c1{transform:translateX(-132%) translateY(8px) rotate(-12deg)}
+.fan .c2{transform:translateX(-50%) translateY(-8px);z-index:2;background:var(--acc-bg);border:2px solid var(--acc-line)}
+.fan .c3{transform:translateX(32%) translateY(8px) rotate(12deg)}
+
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);background:var(--ink);color:var(--bg);
+  padding:10px 16px;border-radius:999px;font-size:14px;font-weight:600;z-index:9;max-width:90vw;text-align:center}
+a.btn,.lineas a{text-decoration:none}
+.lineas a{color:inherit}
+.tel{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.tel b{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--acc)}
+.code{font:600 20px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em}
+.ok{font-size:54px;text-align:center;line-height:1}
+.fade{animation:in .22s ease both}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite">
+  <div class="spacer"></div>
+  <p class="muted" style="text-align:center">Cargando Logemys…</p>
+  <noscript><p>Logemys necesita JavaScript activado.</p></noscript>
+  <div class="spacer"></div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
