@@ -147,6 +147,33 @@ label.check input{width:22px;height:22px;margin-top:1px;accent-color:var(--acc);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:20px;line-height:1;padding:4px 0}
 .ico small{font-size:10px;color:var(--muted)}
 .ico .badge{position:absolute;top:6px;right:7px;margin:0}
+/* Chips, nivel, calendario y resumen */
+button.chip{font:inherit;font-size:14px;font-weight:700;cursor:pointer;min-height:36px}
+.nivbtn{appearance:none;background:none;border:0;font:inherit;color:var(--ink);cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;max-width:300px;margin-top:6px;padding:4px 0}
+.nivbtn b{font-size:13px}
+.nivbtn small{font-size:11px;color:var(--muted);white-space:nowrap}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.dia{display:flex;align-items:center;justify-content:center;aspect-ratio:1;border-radius:10px;font-size:13px;background:var(--bg)}
+.dia.on{background:var(--gold-bg);font-size:16px}
+.dia.prot{background:var(--acc-bg);font-size:16px}
+.dia.fut{opacity:.4}
+.dia.hoy{outline:2px solid var(--acc);outline-offset:-2px}
+.wrap{text-align:center}
+.wrap h1{font-size:40px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center}
+.stat b{display:block;font-size:20px;line-height:1.1}
+.stat small{font-size:11px;color:var(--muted)}
+.favs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fav{display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.fav .e{font-size:26px}
+.fav span{display:flex;flex-direction:column;line-height:1.2}
+.fav small{font-size:11px;color:var(--muted)}
+.fav b{font-size:14px}
+.hist{display:flex;align-items:flex-end;gap:6px;height:110px;margin-top:8px}
+.hist div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.hist span{width:100%;border-radius:6px 6px 2px 2px;border:1px solid var(--line2)}
+.hist small{font-size:10px;color:var(--muted)}
 /* Misiones */
 .misiones{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
 .mp{appearance:none;background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;gap:3px}

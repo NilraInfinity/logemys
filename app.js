@@ -35,11 +35,11 @@
   /* ---------- almacenamiento ---------- */
   function nuevo() {
     return { version: 1, perfil: null, registros: [], revisiones: [], semanas: [],
-      racha: { dias: 0, escudos: 0, ultimo: null, pausa: false }, retos: [], exportado: null,
-      checkins: [], checkin_omitido: [], misiones: [], principales: [], gemas: { fragmentos: 0, adornos: [], equipado: null } };
+      racha: { dias: 0, escudos: 0, ultimo: null, pausa: false, protegidos: [], hitos7: 0 }, retos: [], exportado: null,
+      checkins: [], checkin_omitido: [], misiones: [], principales: [], libres: [], gemas: { fragmentos: 0, adornos: [], equipado: null } };
   }
   // Completa campos de versiones anteriores sin perder datos.
-  function migrar(x) { const b = nuevo(); Object.keys(b).forEach(k => { if (x[k] === undefined) x[k] = b[k]; }); x.gemas = Object.assign(b.gemas, x.gemas); return x; }
+  function migrar(x) { const b = nuevo(); Object.keys(b).forEach(k => { if (x[k] === undefined) x[k] = b[k]; }); x.gemas = Object.assign(b.gemas, x.gemas); x.racha = Object.assign(b.racha, x.racha); return x; }
   function load() { try { const r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(D)); return true; }
@@ -204,10 +204,11 @@
     else {
       const gap = diffDays(R.ultimo, f) - 1;
       if (gap <= 0 || R.pausa) R.dias += 1;
-      else if (gap <= R.escudos) { R.escudos -= gap; R.dias += 1; out.escudosUsados = gap; }
+      else if (gap <= R.escudos) { R.escudos -= gap; R.dias += 1; out.escudosUsados = gap; for (let k = 1; k <= gap; k++) R.protegidos.push(addDays(R.ultimo, k)); }
       else R.dias = 1;
     }
     R.ultimo = f;
+    if (R.dias % PR.dias_por_escudo === 0) R.hitos7 = (R.hitos7 || 0) + 1;
     if (R.dias % PR.dias_por_escudo === 0 && R.escudos < PR.max_escudos) { R.escudos += 1; out.escudoGanado = true; }
     return out;
   }
@@ -340,8 +341,14 @@
     const def = principalDef(mp), met = def.meta || {};
     const enSemana = x => isoWeek(x.fecha) === mp.semana;
     if (met.tipo === 'registros') return D.registros.filter(enSemana).length;
-    if (met.tipo === 'cartas') return D.registros.filter(r => enSemana(r) && met.cartas.some(c => tiene(r, c))).length;
-    if (met.tipo === 'misiones') return D.misiones.filter(x => enSemana(x) && x.hecha && misionPorId(x.id).tag === met.tag).length;
+    const libreDia = f => def.tag && D.libres.some(l => l.fecha === f && l.tags.includes(def.tag));
+    if (met.tipo === 'cartas') {
+      const dias = new Set(D.registros.filter(r => enSemana(r) && met.cartas.some(c => tiene(r, c))).map(r => r.fecha));
+      D.libres.filter(l => enSemana(l) && libreDia(l.fecha)).forEach(l => dias.add(l.fecha));
+      return dias.size;
+    }
+    if (met.tipo === 'misiones') return D.misiones.filter(x => enSemana(x) && x.hecha && misionPorId(x.id).tag === met.tag).length +
+      D.libres.filter(l => enSemana(l) && l.tags.includes(met.tag) && !l.cumplio).length;
     return 0;
   }
   const textoPrincipal = mp => conDestino(principalDef(mp).descripcion).replace('{n}', mp.meta);
@@ -356,6 +363,30 @@
     save();
     toast('💎 ¡Misión cumplida! ' + (ad ? 'Gemys ganó: ' + ad.nombre : '+' + PM().fragmentos_por_principal + ' 💠'));
     return mp;
+  }
+
+  /* ---------- progreso: XP, niveles y desbloqueos ---------- */
+  function xpTotal() {
+    const X = C.progreso.xp;
+    return D.registros.length * X.registro + D.checkins.length * X.checkin + D.misiones.filter(m => m.hecha).length * X.mision +
+      D.libres.filter(l => l.premiada).length * X.libre + D.principales.filter(m => m.completada).length * X.principal +
+      D.revisiones.length * X.revision + (D.racha.hitos7 || 0) * X.racha7;
+  }
+  const umbralNivel = n => C.progreso.base_nivel / 2 * n * (n - 1);      // XP para llegar al nivel n (1→0, 2→50, 3→150…)
+  function nivelXP(xp) {
+    let n = 1; while (xp >= umbralNivel(n + 1)) n++;
+    return { n, xp, desde: umbralNivel(n), hasta: umbralNivel(n + 1) };
+  }
+  const desbloqueado = id => { const d = C.progreso.desbloqueos.find(x => x.id === id); return !!d && d.activo && nivelXP(xpTotal()).n >= d.nivel; };
+  // Si el nivel subió desde la última vez, avisa una sola vez.
+  function revisarNivel() {
+    const n = nivelXP(xpTotal()).n;
+    if (!D.nivel_visto) D.nivel_visto = n;
+    if (n > D.nivel_visto) {
+      D.nivel_visto = n; save();
+      const nuevos = C.progreso.desbloqueos.filter(d => d.nivel === n && d.activo).map(d => d.nombre);
+      toast('⬆️ ¡Nivel ' + n + '!' + (nuevos.length ? ' Desbloqueaste: ' + nuevos.join(', ') : ''));
+    }
   }
 
   /* ---------- bloques de interfaz de misiones ---------- */
@@ -382,10 +413,10 @@
           (puede ? ' · <button class="link-in" data-swap="' + m.franja + '">Otra</button>' : '') + '</small></span>' +
           '<button class="pill sm' + (m.hecha ? ' hecho' : '') + '" data-m="' + m.franja + '">' + (m.hecha ? '✓' : 'Hecha') + '</button></div>';
       }).join('') : '<p class="tiny">Registra tu primer día para recibir misiones.</p>');
-      const sig = C.franjas[idxFranja(fr.id) + 1], partes = [];
-      if (mv.hechas) partes.push('✓ ' + mv.hechas + (mv.hechas === 1 ? ' hecha' : ' hechas') + ' hoy');
-      if (sig) partes.push('🔒 Nueva misión a las ' + horaTxt(sig.desde));
-      if (partes.length) html += '<p class="tiny prox">' + partes.join(' · ') + '</p>';
+      const extras = D.libres.filter(l => l.fecha === f).length;
+      html += '<div class="row between prox"><span class="tiny">' + (mv.hechas ? '✓ ' + mv.hechas + (mv.hechas === 1 ? ' hecha' : ' hechas') + ' hoy' : '') +
+        (extras ? (mv.hechas ? ' · ' : '') + '⭐ ' + extras + (extras === 1 ? ' extra' : ' extras') : '') + '</span>' +
+        '<button class="link-in" id="extra">＋ Hice algo extra</button></div>';
       html += '</div>';
     }
     return html + '</div>';
@@ -406,7 +437,8 @@
     }));
     const no = app.querySelector('#chkno');
     if (no) no.addEventListener('click', () => { D.checkin_omitido.push(f); save(); rehacer(); });
-    const mpb = app.querySelector('#mp'); if (mpb) mpb.addEventListener('click', gemys);
+    const mpb = app.querySelector('#mp'); if (mpb) mpb.addEventListener('click', resumen);
+    const ex = app.querySelector('#extra'); if (ex) ex.addEventListener('click', () => libre(rehacer));
   }
 
   /* ---------- niveles de gema y avatar ---------- */
@@ -462,6 +494,10 @@
     return '<svg viewBox="-80 -82 160 152" width="' + size + '" height="' + Math.round(size * 0.95) + '" role="img" aria-label="Tu gema ' + esc(st.nivel.nombre) + '">' +
       aura + base + rumbo + '<g class="cuerpo"' + (st.animo === 'baja' ? ' opacity=".82"' : '') + '>' + gem(col) + ojos + boca + adorno + '</g>' + compania + brillos + zz + '</svg>';
   }
+  function botonNivel() {
+    const nv = nivelXP(xpTotal()), pct = Math.round(100 * (nv.xp - nv.desde) / (nv.hasta - nv.desde));
+    return '<button class="nivbtn" id="nivel" aria-label="Nivel ' + nv.n + ', ver tu progreso"><b>Nivel ' + nv.n + '</b><span class="barra-p"><i style="width:' + pct + '%"></i></span><small>' + (nv.xp - nv.desde) + '/' + (nv.hasta - nv.desde) + ' XP ›</small></button>';
+  }
   function bloqueAvatar(sem, reg, res, frase) {
     const st = estadoAvatar(sem, reg), sig = siguienteNivel(st.M);
     const falta = sig ? Math.max(1, puntajeDeM(sig.min) - sem.puntaje) : 0;
@@ -472,7 +508,7 @@
       '<p class="burbuja"><span class="quien">Gemys</span>' + esc(frase || st.frase) + '</p>' +
       '<p class="nivel">' + esc(st.nivel.nombre) + (delta != null ? ' <span class="delta ' + (delta >= 0 ? 'up' : 'down') + '">' + (delta >= 0 ? '+' : '') + delta + '</span>' : '') + '</p>' +
       '<p class="small muted">' + (sig ? 'Faltan <b>' + falta + '</b> para ' + esc(sig.nombre) : 'Nivel máximo') + ' · ' + sem.puntaje + ' pts' +
-        (d && sig ? ' · Frena: <b>' + esc(d.nombre) + '</b>' : '') + '</p></div>';
+        (d && sig ? ' · Frena: <b>' + esc(d.nombre) + '</b>' : '') + '</p>' + botonNivel() + '</div>';
   }
 
   /* ---------- exportación ---------- */
@@ -493,6 +529,7 @@
     D.retos.forEach(t => filas.push([p.id_probador, p.apodo, C.version, t.fecha, '', '', '', '', 'RETO', t.id, 'T', t.cumplido ? 1 : 0, 'v1.1']));
     D.checkins.forEach(c => filas.push([p.id_probador, p.apodo, C.version, c.fecha, c.hora || '', '', '', 'S', 'CHECKIN', c.carta, 'C', '', c.estado]));
     D.misiones.forEach(m => filas.push([p.id_probador, p.apodo, C.version, m.fecha, '', '', '', misionPorId(m.id).dimension || '', 'MISION', m.id, 'M', m.hecha ? 1 : 0, m.franja + (m.cambios ? ' · cambios ' + m.cambios : '')]));
+    D.libres.forEach(l => filas.push([p.id_probador, p.apodo, C.version, l.fecha, l.hora, '', '', '', 'LIBRE', l.cats.join('+'), 'L', l.premiada ? 1 : 0, (l.cumplio ? 'cumplió ' + l.cumplio + ' · ' : '') + l.nota]));
     D.principales.forEach(m => filas.push([p.id_probador, p.apodo, C.version, m.inicio, '', '', '', principalDef(m).dimension || '', 'PRINCIPAL', m.id, 'MP', m.completada ? 1 : 0, m.semana + ' · ' + Math.min(progresoPrincipal(m), m.meta) + '/' + m.meta]));
     return csv(filas);
   }
@@ -630,62 +667,185 @@
     if (ra.rota) frase = 'Nuestra racha se reinició, pero tu progreso sigue intacto. Hoy empezamos una nueva.';
     else if (chk && chk.estado === 'agotado' && !reg && horaActual() < 15) frase = 'Hoy amaneciste agotado. Te dejé misiones cortas para resistir mejor.';
     else if (pm) frase = pm.titulo + '. ' + pm.texto.replace(/^Reto:\s*/, '').replace(/^./, c => c.toUpperCase());
-    else if (sinCopia && reg) frase = 'Hagamos una copia de tus datos: toca 💾 abajo.';
+    else if (sinCopia && reg) frase = 'Hagamos una copia de tus datos fuera del celular: toca 📦 abajo.';
     const icono = (id, emo, txt, punto) => '<button class="ico" id="' + id + '" aria-label="' + txt + '"><span aria-hidden="true">' + emo + '</span><small>' + txt + '</small>' + (punto ? '<i class="badge"></i>' : '') + '</button>';
     render(
       '<div class="top"><span class="brand"><i aria-hidden="true"></i>Hola, ' + esc(D.perfil.apodo) + '</span>' +
-        '<span class="chip gold" title="Racha, escudos y fragmentos">🔥 ' + ra.dias + ' · 🛡️ ' + D.racha.escudos + ' · 💠 ' + D.gemas.fragmentos + (D.racha.pausa ? ' · ⏸️' : '') + '</span></div>' +
+        '<span class="row" style="gap:6px"><button class="chip gold" id="racha" aria-label="Racha: ' + ra.dias + ' días">🔥 ' + ra.dias + (D.racha.pausa ? ' ⏸️' : '') + '</button>' +
+        '<button class="chip gold" id="gemas" aria-label="Fragmentos: ' + D.gemas.fragmentos + '">💠 ' + D.gemas.fragmentos + '</button></span></div>' +
       (sem ? bloqueAvatar(sem, reg, res, frase)
            : '<div class="panel gemabox"><button class="avatar" id="avatar" aria-label="Gemys">' + avatarSVG({ nivel: C.niveles[0], animo: 'bien', brillos: 0, base: 'normal', adorno: D.gemas.equipado }, 168) + '</button>' +
-             '<p class="burbuja"><span class="quien">Gemys</span>¡Hola! Soy Gemys, tu gema. Registra tu primer día y te muestro en qué nivel empezamos.</p></div>') +
+             '<p class="burbuja"><span class="quien">Gemys</span>¡Hola! Soy Gemys, tu gema. Registra tu primer día y te muestro en qué nivel empezamos.</p>' + botonNivel() + '</div>') +
       misiones +
       '<div class="barra">' +
         '<button class="btn' + (reg ? ' sec' : '') + '" id="reg">' + (reg ? '✓ Editar hoy' : 'Registrar hoy') + '</button>' +
-        icono('rev', '🗓️', 'Revisión', revPend) + icono('dat', '💾', 'Datos', sinCopia) + icono('ayu', '🛟', 'Ayuda', false) + '</div>');
+        icono('rev', '🗓️', 'Revisión', revPend) + icono('dat', '📦', 'Datos', sinCopia) + icono('ayu', '🛟', 'Ayuda', false) + '</div>');
     app.firstElementChild.classList.add('home');
     on('#reg', 'click', () => registro(reg));
     on('#rev', 'click', () => revision());
     on('#dat', 'click', datos);
     on('#ayu', 'click', () => ayuda(inicio));
-    on('#avatar', 'click', gemys);
+    on('#avatar', 'click', e => { const b = e.currentTarget; b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop'); });
+    on('#racha', 'click', () => calendario());
+    on('#gemas', 'click', tienda);
+    on('#nivel', 'click', resumen);
     enlazarMisiones(inicio);
+    revisarNivel();
   }
 
-  /* ---------- pantalla 8: Gemys (misión principal, fragmentos, escudos y adornos) ---------- */
-  function gemys() {
+  /* ---------- pantalla 8: tienda (fragmentos, escudos y adornos) ---------- */
+  function tienda() {
     const f = hoy(), res = D.registros.length ? calcular(f) : null, sem = res || (D.semanas.length ? D.semanas[D.semanas.length - 1] : null);
-    const mp = asegurarPrincipal(), prog = Math.min(progresoPrincipal(mp), mp.meta), G = D.gemas, P = PM(), PR = C.parametros.racha;
+    const G = D.gemas, P = PM(), PR = C.parametros.racha, adOK = desbloqueado('adornos');
     const st = sem ? estadoAvatar(sem, regDe(f)) : { nivel: C.niveles[0], animo: 'bien', brillos: 0, base: 'normal', adorno: G.equipado };
     const puedeEscudo = G.fragmentos >= P.costo_escudo && D.racha.escudos < PR.max_escudos;
-    const dims = C.dimensiones.map(d => '<span class="mini"><span aria-hidden="true">' + (sem ? cara(sem[d.id]) : '·') + '</span><small>' + esc(d.nombre) + '</small></span>').join('');
-    const hechasSem = D.misiones.filter(x => x.hecha && isoWeek(x.fecha) === isoWeek(f)).length;
+    const nAd = (C.progreso.desbloqueos.find(d => d.id === 'adornos') || {}).nivel;
     render(
       '<div class="top"><button class="back" id="back" aria-label="Volver">←</button>' + brand() + '<span class="chip gold">💠 ' + G.fragmentos + '</span></div>' +
-      '<div class="panel gemabox"><div class="avatar hop">' + avatarSVG(st, 150) + '</div>' +
-        '<p class="nivel">Gemys · ' + esc(st.nivel.nombre) + '</p>' + (sem ? '<div class="minis">' + dims + '</div>' : '') + '</div>' +
-      '<div class="panel gold"><div class="row between"><p class="small gold-t">💎 Misión de la semana</p><span class="tiny">' + (mp.completada ? '✓ Cumplida' : prog + ' de ' + mp.meta) + '</span></div>' +
-        '<p style="font-weight:700;margin-top:2px">' + esc(principalDef(mp).titulo) + '</p><p class="small muted">' + esc(textoPrincipal(mp)) + '</p>' +
-        '<span class="barra-p" style="margin-top:8px"><i style="width:' + Math.round(100 * prog / mp.meta) + '%"></i></span>' +
-        '<p class="tiny" style="margin-top:6px">Premio: +' + P.fragmentos_por_principal + ' 💠 y un adorno nuevo para Gemys. Misiones secundarias cumplidas esta semana: ' + hechasSem + '.</p></div>' +
-      '<div class="panel"><div class="row between"><p class="small"><b>Escudo para tu racha</b><br><span class="muted">🛡️ ' + D.racha.escudos + ' de ' + PR.max_escudos + ' · cuesta ' + P.costo_escudo + ' 💠</span></p>' +
+      '<h2>Tienda</h2><p class="small muted">Los fragmentos se ganan con misiones. No suben el puntaje: son para Gemys y tu racha.</p>' +
+      '<div class="panel"><div class="row between"><p class="small"><b>🛡️ Escudo para tu racha</b><br><span class="muted">Tienes ' + D.racha.escudos + ' de ' + PR.max_escudos + ' · cuesta ' + P.costo_escudo + ' 💠</span></p>' +
         '<button class="pill' + (puedeEscudo ? '' : ' off') + '" id="esc">Canjear</button></div></div>' +
-      '<p class="lab">Adornos de Gemys</p><div class="mazo dos ador">' + C.adornos.map(a => {
+      '<div class="panel gemabox"><div class="avatar">' + avatarSVG(st, 110) + '</div><p class="small muted">Adornos de Gemys</p></div>' +
+      (adOK ? '<div class="mazo dos ador">' + C.adornos.map(a => {
         const tiene = G.adornos.includes(a.id), usa = G.equipado === a.id;
         return '<button type="button" class="carta" data-ad="' + a.id + '" aria-pressed="' + usa + '"><span class="t">' + esc(a.nombre) + '</span><span class="tiny">' +
           (usa ? 'En uso · toca para quitar' : tiene ? 'Toca para usar' : a.costo + ' 💠') + '</span></button>';
-      }).join('') + '</div>' +
-      '<p class="tiny">Los fragmentos se ganan con misiones secundarias. No suben el puntaje: son para Gemys y tu racha.</p>');
+      }).join('') + '</div>' : '<div class="vacio">🔒 Los adornos se abren en el nivel ' + nAd + '.</div>'));
     on('#back', 'click', inicio);
     on('#esc', 'click', () => {
       if (D.racha.escudos >= PR.max_escudos) return toast('Ya tienes el máximo de escudos');
       if (G.fragmentos < P.costo_escudo) return toast('Te faltan ' + (P.costo_escudo - G.fragmentos) + ' 💠');
-      G.fragmentos -= P.costo_escudo; D.racha.escudos += 1; save(); toast('🛡️ Escudo canjeado'); gemys();
+      G.fragmentos -= P.costo_escudo; D.racha.escudos += 1; save(); toast('🛡️ Escudo canjeado'); tienda();
     });
     on('[data-ad]', 'click', e => {
       const a = C.adornos.find(x => x.id === e.currentTarget.dataset.ad);
-      if (G.adornos.includes(a.id)) { G.equipado = G.equipado === a.id ? null : a.id; save(); return gemys(); }
+      if (G.adornos.includes(a.id)) { G.equipado = G.equipado === a.id ? null : a.id; save(); return tienda(); }
       if (G.fragmentos < a.costo) return toast('Te faltan ' + (a.costo - G.fragmentos) + ' 💠');
-      G.fragmentos -= a.costo; G.adornos.push(a.id); G.equipado = a.id; save(); toast('✨ ' + a.nombre + ' para Gemys'); gemys();
+      G.fragmentos -= a.costo; G.adornos.push(a.id); G.equipado = a.id; save(); toast('✨ ' + a.nombre + ' para Gemys'); tienda();
+    });
+  }
+
+  /* ---------- pantalla 9: calendario de racha ---------- */
+  function mejorRacha() {
+    const fechas = new Set(D.registros.map(r => r.fecha).concat(D.racha.protegidos || []));
+    let mejor = 0, act = 0, prev = null;
+    [...fechas].sort().forEach(f => { act = prev && diffDays(prev, f) === 1 ? act + 1 : 1; mejor = Math.max(mejor, act); prev = f; });
+    return mejor;
+  }
+  function calendario(mes) {
+    const f = hoy(), base = mes || f.slice(0, 7) + '-01', d0 = parse(base), y = d0.getFullYear(), m = d0.getMonth();
+    const dias = new Date(y, m + 1, 0).getDate(), lead = (d0.getDay() + 6) % 7;
+    const regs = new Set(D.registros.map(r => r.fecha)), prot = new Set(D.racha.protegidos || []);
+    const ra = rachaVigente(), PR = C.parametros.racha;
+    let celdas = '';
+    for (let i = 0; i < lead; i++) celdas += '<span></span>';
+    for (let k = 1; k <= dias; k++) {
+      const fx = y + '-' + pad(m + 1) + '-' + pad(k);
+      const cls = regs.has(fx) ? 'on' : prot.has(fx) ? 'prot' : fx > f ? 'fut' : '';
+      celdas += '<span class="dia ' + cls + (fx === f ? ' hoy' : '') + '">' + (regs.has(fx) ? '🔥' : prot.has(fx) ? '🛡️' : k) + '</span>';
+    }
+    const ant = fmt(new Date(y, m - 1, 1)), sig = fmt(new Date(y, m + 1, 1));
+    const nm = d0.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }), nombreMes = nm.charAt(0).toUpperCase() + nm.slice(1);
+    render(
+      '<div class="top"><button class="back" id="back" aria-label="Volver">←</button>' + brand() + '<span></span></div>' +
+      '<div class="panel" style="text-align:center"><p class="ok" style="font-size:44px">🔥</p><p class="nivel">' + ra.dias + ' ' + (ra.dias === 1 ? 'día' : 'días') + ' de racha</p>' +
+        '<p class="small muted">Mejor racha: ' + mejorRacha() + ' días · Se cuenta por presentarte, no por ser perfecto.</p></div>' +
+      '<div class="panel"><div class="row between" style="margin-bottom:8px"><button class="link" id="ant" aria-label="Mes anterior">‹</button><b>' + esc(nombreMes) + '</b>' +
+        '<button class="link" id="sig" aria-label="Mes siguiente"' + (sig > f ? ' disabled' : '') + '>›</button></div>' +
+        '<div class="cal">' + ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => '<span class="tiny">' + x + '</span>').join('') + celdas + '</div>' +
+        '<p class="tiny" style="margin-top:8px">🔥 Día registrado · 🛡️ Día salvado con escudo</p></div>' +
+      '<div class="panel"><div class="row between"><p class="small"><b>🛡️ Escudos: ' + D.racha.escudos + ' de ' + PR.max_escudos + '</b><br><span class="muted">Ganas uno cada ' + PR.dias_por_escudo + ' días o lo canjeas en la tienda. Si un día no registras, te protege la racha.</span></p></div>' +
+        '<button class="btn sec" id="tienda" style="margin-top:10px;min-height:44px">💠 Ir a la tienda</button></div>');
+    on('#back', 'click', inicio);
+    on('#ant', 'click', () => calendario(ant));
+    on('#sig', 'click', () => { if (sig <= f) calendario(sig); });
+    on('#tienda', 'click', tienda);
+  }
+
+  /* ---------- pantalla 10: misión libre (lo que hiciste por tu cuenta) ---------- */
+  function libre(volver) {
+    const L = C.misiones_libres, sel = [];
+    render(
+      '<div class="top"><button class="back" id="back" aria-label="Volver">←</button>' + brand() + '<span></span></div>' +
+      '<h2>¿Qué hiciste?</h2><p class="small muted">Cuenta como misión aunque no estuviera propuesta. Elige hasta ' + L.max_categorias + '.</p>' +
+      '<div class="mazo" id="cats">' + L.categorias.map(c => carta(c, false, ' sit')).join('') + '</div>' +
+      '<p class="lab">Cuéntalo en pocas palabras (opcional)</p><input type="text" id="nota" maxlength="80" placeholder="Partida de ping pong con un compañero, 20 min">' +
+      '<p class="err" id="err"></p><div class="spacer"></div><button class="btn" id="ok">Guardar misión</button>');
+    on('#back', 'click', () => volver());
+    on('#cats .carta', 'click', e => {
+      const id = e.currentTarget.dataset.id, k = sel.indexOf(id);
+      if (k >= 0) sel.splice(k, 1); else { if (sel.length >= L.max_categorias) sel.shift(); sel.push(id); }
+      app.querySelectorAll('#cats .carta').forEach(b => b.setAttribute('aria-pressed', String(sel.includes(b.dataset.id))));
+      document.getElementById('err').textContent = '';
+    });
+    on('#ok', 'click', () => {
+      if (!sel.length) { document.getElementById('err').textContent = 'Elige al menos una opción.'; return; }
+      const f = hoy(), tags = sel.map(id => L.categorias.find(c => c.id === id).tag);
+      const pendiente = D.misiones.find(m => m.fecha === f && !m.hecha && tags.includes(misionPorId(m.id).tag));
+      const premiadasHoy = D.libres.filter(l => l.fecha === f && l.premiada).length;
+      const l = { fecha: f, hora: hora(), cats: sel.slice(), tags, nota: document.getElementById('nota').value.trim(), premiada: premiadasHoy < L.max_premiadas_dia, cumplio: pendiente ? pendiente.id : null };
+      D.libres.push(l);
+      if (pendiente) { marcarMision(pendiente); pendiente.por_libre = true; }
+      else if (l.premiada) D.gemas.fragmentos += PM().fragmentos_por_mision;
+      save(); revisarPrincipal();
+      toast(pendiente ? '✓ Contó para tu misión: ' + conDestino(misionPorId(pendiente.id).texto).slice(0, 40) + '…' : l.premiada ? '⭐ Misión extra · +1 💠' : '⭐ Misión extra guardada');
+      volver();
+    });
+  }
+
+  /* ---------- pantalla 11: resumen de tu progreso ---------- */
+  function candidatosPrincipal() {
+    const f = hoy(), res = calcular(f) || calcular(addDays(f, -1)); if (!res) return [];
+    const puntos = [];
+    C.misiones_principales.forEach(d => {
+      if (d.id === 'MP-INI') return;
+      const v = d.componente ? res.comp[d.componente] : res[d.dimension];
+      if (d.dimension === 'E' && res.sinE) return;
+      puntos.push({ id: d.id, v });
+    });
+    return puntos.sort((a, b) => a.v - b.v).slice(0, 3).map(x => x.id);
+  }
+  function resumen() {
+    const f = hoy(), nv = nivelXP(xpTotal()), G = D.gemas, sem = D.registros.length ? calcular(f) : null;
+    const mp = asegurarPrincipal(), prog = Math.min(progresoPrincipal(mp), mp.meta);
+    const cuenta = arr => { const c = {}; arr.forEach(x => c[x] = (c[x] || 0) + 1); return Object.entries(c).sort((a, b) => b[1] - a[1]); };
+    const favs = C.mazos.map(m => {
+      const top = cuenta(D.registros.map(r => (r.cartas.find(c => c.mazo === m.id && IDX[c.carta] && IDX[c.carta].tipo === 'P') || {}).carta).filter(Boolean))[0];
+      return top ? '<div class="fav"><span class="e">' + esc(IDX[top[0]].card.emoji) + '</span><span><small>' + esc(m.titulo) + '</small><b>' + esc(IDX[top[0]].card.texto) + '</b><small>' + top[1] + ' ' + (top[1] === 1 ? 'vez' : 'veces') + '</small></span></div>' : '';
+    }).join('');
+    const sits = cuenta(D.registros.flatMap(r => r.cartas.filter(c => IDX[c.carta] && IDX[c.carta].tipo === 'S').map(c => c.carta))).slice(0, 3);
+    const tagsHechos = cuenta(D.misiones.filter(m => m.hecha).map(m => misionPorId(m.id).tag).concat(D.libres.flatMap(l => l.tags)));
+    const tagFav = tagsHechos[0] ? (C.misiones_libres.categorias.find(c => c.tag === tagsHechos[0][0]) || { emoji: '💠', texto: tagsHechos[0][0] }) : null;
+    const mejorM = D.semanas.reduce((a, s2) => Math.max(a, s2.M), sem ? sem.M : 0);
+    const ganados = D.misiones.filter(m => m.hecha).length * PM().fragmentos_por_mision + D.libres.filter(l => l.premiada && !l.cumplio).length * PM().fragmentos_por_mision + D.principales.filter(m => m.completada).length * PM().fragmentos_por_principal;
+    const elegir = desbloqueado('elegir_principal') && !mp.completada && prog === 0 && !mp.elegida ? candidatosPrincipal() : [];
+    const hist = desbloqueado('historial') ? D.semanas.slice(-8) : [];
+    const num = (n, t) => '<div class="stat"><b>' + n + '</b><small>' + t + '</small></div>';
+    render(
+      '<div class="top"><button class="back" id="back" aria-label="Volver">←</button>' + brand() + '<span class="chip gold">Nivel ' + nv.n + '</span></div>' +
+      '<div class="panel wrap"><p class="small gold-t">Tu progreso</p><h1>Nivel ' + nv.n + '</h1>' +
+        '<span class="barra-p" style="margin:8px 0 4px"><i style="width:' + Math.round(100 * (nv.xp - nv.desde) / (nv.hasta - nv.desde)) + '%"></i></span>' +
+        '<p class="small muted">' + nv.xp + ' XP · faltan ' + (nv.hasta - nv.xp) + ' para el nivel ' + (nv.n + 1) + '</p></div>' +
+      '<div class="stats">' + num(D.registros.length, 'días registrados') + num(mejorRacha(), 'mejor racha') +
+        num(D.misiones.filter(m => m.hecha).length + D.libres.length, 'misiones cumplidas') + num(D.principales.filter(m => m.completada).length, 'misiones de la semana') +
+        num(ganados, '💠 ganados') + num(mejorM ? nivelDe(mejorM).nombre : '—', 'mejor gema') + '</div>' +
+      '<div class="panel gold"><div class="row between"><p class="small gold-t">💎 Misión de la semana</p><span class="tiny">' + (mp.completada ? '✓ Cumplida' : prog + ' de ' + mp.meta) + '</span></div>' +
+        '<p style="font-weight:700;margin-top:2px">' + esc(principalDef(mp).titulo) + '</p><p class="small muted">' + esc(textoPrincipal(mp)) + '</p>' +
+        '<span class="barra-p" style="margin-top:8px"><i style="width:' + Math.round(100 * prog / mp.meta) + '%"></i></span>' +
+        (elegir.length > 1 ? '<p class="small" style="margin-top:10px"><b>Elige tu misión de esta semana</b></p><div class="stack" style="gap:6px;margin-top:6px">' +
+          elegir.map(id => { const d = C.misiones_principales.find(x => x.id === id); return '<button class="pill sm2" data-mp="' + id + '" style="text-align:left">' + (id === mp.id ? '✓ ' : '') + esc(d.titulo) + '</button>'; }).join('') + '</div>' : '') + '</div>' +
+      (favs ? '<p class="lab">Lo que más elegiste</p><div class="favs">' + favs + '</div>' : '') +
+      (sits.length ? '<div class="panel"><p class="small"><b>Tus situaciones más frecuentes</b></p>' + sits.map(([id, n]) => '<p class="small" style="margin-top:4px">' + esc(IDX[id].card.emoji + ' ' + IDX[id].card.texto) + ' <span class="muted">· ' + n + '</span></p>').join('') + '</div>' : '') +
+      (tagFav ? '<div class="panel"><p class="small"><b>Tu tipo de misión favorito</b></p><p style="margin-top:4px">' + esc(tagFav.emoji + ' ' + tagFav.texto) + '</p></div>' : '') +
+      (hist.length ? '<div class="panel"><p class="small"><b>Historial de tu moral</b></p><div class="hist">' + hist.map(h => '<div><span style="height:' + Math.max(6, Math.round(h.M)) + '%;background:' + nivelDe(h.M).color + '"></span><small>' + esc(h.semana.slice(-3)) + '</small></div>').join('') + '</div></div>' : '') +
+      '<p class="lab">Lo que abres al subir de nivel</p><div class="panel">' + C.progreso.desbloqueos.map(d => {
+        const ok = d.activo && nv.n >= d.nivel;
+        return '<p class="small" style="margin:4px 0">' + (ok ? '✅' : '🔒') + ' Nivel ' + d.nivel + ' · ' + esc(d.nombre) + (d.activo ? '' : ' <span class="tiny">(en construcción)</span>') + '</p>';
+      }).join('') + '<p class="tiny" style="margin-top:6px">XP: registro ' + C.progreso.xp.registro + ' · misión ' + C.progreso.xp.mision + ' · misión de la semana ' + C.progreso.xp.principal + ' · revisión ' + C.progreso.xp.revision + ' · cada 7 días de racha ' + C.progreso.xp.racha7 + '</p></div>');
+    on('#back', 'click', inicio);
+    on('[data-mp]', 'click', e => {
+      const d = C.misiones_principales.find(x => x.id === e.currentTarget.dataset.mp);
+      mp.id = d.id; mp.meta = d.meta.n; mp.elegida = true; save(); toast('Misión de la semana: ' + d.titulo); resumen();
     });
   }
 
@@ -735,6 +895,7 @@
     tmp = null;
     revisarPrincipal();
     cierre(r, rac, !!prev);
+    revisarNivel();
   }
 
   /* ---------- pantalla 4: cierre ---------- */
@@ -810,7 +971,7 @@
         '<p class="tiny" style="margin-top:6px">Guardados solo en este celular.' + (D.exportado ? ' Última copia: ' + fechaLarga(D.exportado) + '.' : ' Aún no has hecho una copia.') + '</p></div>' +
       '<button class="btn sec" id="csv">📤 Enviar CSV diario</button>' +
       '<button class="btn sec" id="csvs">📊 Enviar CSV semanal</button>' +
-      '<button class="btn sec" id="json">💾 Guardar copia completa (JSON)</button>' +
+      '<button class="btn sec" id="json">📦 Copia completa (JSON)</button>' +
       '<button class="btn ghost" id="rest">♻️ Restaurar una copia</button><input type="file" id="file" accept=".json,application/json" hidden>' +
       '<div class="panel stack" style="gap:10px">' +
         '<label class="check"><input type="checkbox" id="pausa"' + (D.racha.pausa ? ' checked' : '') + '><span>Pausar mi racha (enfermedad u otra causa). No se pierde mientras esté en pausa.</span></label>' +

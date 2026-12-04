@@ -1,5 +1,5 @@
 {
-  "version": "1.2",
+  "version": "1.3",
   "parametros": {
     "umbral_patron": 3,
     "patrimonio": 500,
@@ -1458,7 +1458,8 @@
       "meta": {
         "tipo": "registros",
         "n": 5
-      }
+      },
+      "tag": null
     },
     {
       "id": "MP-SUE",
@@ -1472,7 +1473,8 @@
           "SAL-SUE-P3"
         ],
         "n": 4
-      }
+      },
+      "tag": "descanso"
     },
     {
       "id": "MP-ACT",
@@ -1487,7 +1489,8 @@
           "SAL-ACT-P3"
         ],
         "n": 4
-      }
+      },
+      "tag": "movimiento"
     },
     {
       "id": "MP-COM",
@@ -1502,7 +1505,8 @@
           "SAL-COM-P2"
         ],
         "n": 5
-      }
+      },
+      "tag": "comida"
     },
     {
       "id": "MP-ANI",
@@ -1516,7 +1520,8 @@
           "SAL-ANI-P1"
         ],
         "n": 3
-      }
+      },
+      "tag": "pausa"
     },
     {
       "id": "MP-VIN",
@@ -1530,7 +1535,8 @@
           "VIN-CON-P3"
         ],
         "n": 3
-      }
+      },
+      "tag": "contacto"
     },
     {
       "id": "MP-ESB",
@@ -1542,7 +1548,8 @@
         "tipo": "misiones",
         "tag": "ahorro",
         "n": 3
-      }
+      },
+      "tag": "ahorro"
     },
     {
       "id": "MP-PRO",
@@ -1557,7 +1564,8 @@
           "PRO-MET-P3"
         ],
         "n": 4
-      }
+      },
+      "tag": "meta"
     }
   ],
   "adornos": [
@@ -2368,5 +2376,130 @@
       "emoji": "🛏️",
       "texto": "Acuéstate 15 minutos más temprano que ayer."
     }
-  ]
+  ],
+  "misiones_libres": {
+    "max_premiadas_dia": 3,
+    "max_categorias": 2,
+    "categorias": [
+      {
+        "id": "LIB-MOV",
+        "texto": "Me moví",
+        "emoji": "🏃",
+        "tag": "movimiento",
+        "dimension": "S"
+      },
+      {
+        "id": "LIB-CON",
+        "texto": "Conecté con alguien",
+        "emoji": "🤝",
+        "tag": "contacto",
+        "dimension": "V"
+      },
+      {
+        "id": "LIB-DES",
+        "texto": "Descansé",
+        "emoji": "😴",
+        "tag": "descanso",
+        "dimension": "S"
+      },
+      {
+        "id": "LIB-COM",
+        "texto": "Comí bien",
+        "emoji": "🥗",
+        "tag": "comida",
+        "dimension": "S"
+      },
+      {
+        "id": "LIB-PAU",
+        "texto": "Hice una pausa",
+        "emoji": "🌿",
+        "tag": "pausa",
+        "dimension": "S"
+      },
+      {
+        "id": "LIB-DIN",
+        "texto": "Ordené mi dinero",
+        "emoji": "🧾",
+        "tag": "ahorro",
+        "dimension": "E"
+      },
+      {
+        "id": "LIB-MET",
+        "texto": "Avancé en mi meta",
+        "emoji": "🧭",
+        "tag": "meta",
+        "dimension": "P"
+      },
+      {
+        "id": "LIB-APR",
+        "texto": "Aprendí algo",
+        "emoji": "📖",
+        "tag": "aprender",
+        "dimension": "P"
+      },
+      {
+        "id": "LIB-AYU",
+        "texto": "Ayudé a alguien",
+        "emoji": "🤲",
+        "tag": "ayuda",
+        "dimension": "V"
+      }
+    ]
+  },
+  "progreso": {
+    "xp": {
+      "registro": 10,
+      "checkin": 2,
+      "mision": 5,
+      "libre": 5,
+      "principal": 30,
+      "revision": 10,
+      "racha7": 20
+    },
+    "base_nivel": 50,
+    "desbloqueos": [
+      {
+        "nivel": 1,
+        "id": "basico",
+        "nombre": "Registro, misiones y Gemys",
+        "activo": true
+      },
+      {
+        "nivel": 2,
+        "id": "adornos",
+        "nombre": "Adornos para Gemys en la tienda",
+        "activo": true
+      },
+      {
+        "nivel": 3,
+        "id": "elegir_principal",
+        "nombre": "Elegir tu misión de la semana",
+        "activo": true
+      },
+      {
+        "nivel": 4,
+        "id": "historial",
+        "nombre": "Historial de tu moral por semana",
+        "activo": true
+      },
+      {
+        "nivel": 5,
+        "id": "posesiones",
+        "nombre": "Módulo Posesiones",
+        "activo": false
+      },
+      {
+        "nivel": 6,
+        "id": "resurgir",
+        "nombre": "Módulo Resurgir (finanzas)",
+        "activo": false
+      },
+      {
+        "nivel": 8,
+        "id": "gemys_ia",
+        "nombre": "Gemys con IA",
+        "activo": false
+      }
+    ]
+  }
 }
