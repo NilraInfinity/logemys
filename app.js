@@ -36,7 +36,7 @@
   function nuevo() {
     return { version: 1, perfil: null, registros: [], revisiones: [], semanas: [],
       racha: { dias: 0, escudos: 0, ultimo: null, pausa: false, protegidos: [], hitos7: 0 }, retos: [], exportado: null,
-      checkins: [], checkin_omitido: [], misiones: [], principales: [], libres: [], gemas: { fragmentos: 0, adornos: [], equipado: null } };
+      checkins: [], checkin_omitido: [], misiones: [], principales: [], libres: [], gemas: { fragmentos: 0, adornos: [], equipado: null }, visto: {}, datos_personales: null, descubiertas: [] };
   }
   // Completa campos de versiones anteriores sin perder datos.
   function migrar(x) { const b = nuevo(); Object.keys(b).forEach(k => { if (x[k] === undefined) x[k] = b[k]; }); x.gemas = Object.assign(b.gemas, x.gemas); x.racha = Object.assign(b.racha, x.racha); return x; }
@@ -321,7 +321,9 @@
     if (mp) return mp;
     let def;
     const res = D.registros.length >= 3 ? (calcular(f) || calcular(addDays(f, -1))) : null;
-    if (!res) def = C.misiones_principales.find(x => x.id === 'MP-INI');
+    const tutorialHecho = D.principales.some(x => x.id === 'MP-INI' && x.completada);
+    if (!tutorialHecho && D.principales.filter(x => x.id === 'MP-INI').length < 2) def = C.misiones_principales.find(x => x.id === 'MP-INI');
+    else if (!res) def = C.misiones_principales.find(x => x.id === 'MP-ACT');
     else {
       const frena = ['S', 'V', 'E', 'P'].filter(k => !(k === 'E' && res.sinE)).sort((a, b) => res[a] - res[b])[0];
       if (frena === 'S') {
@@ -341,6 +343,7 @@
     const def = principalDef(mp), met = def.meta || {};
     const enSemana = x => isoWeek(x.fecha) === mp.semana;
     if (met.tipo === 'registros') return D.registros.filter(enSemana).length;
+    if (met.tipo === 'tutorial') return pasosTutorial().filter(p => p.hecho).length;
     const libreDia = f => def.tag && D.libres.some(l => l.fecha === f && l.tags.includes(def.tag));
     if (met.tipo === 'cartas') {
       const dias = new Set(D.registros.filter(r => enSemana(r) && met.cartas.some(c => tiene(r, c))).map(r => r.fecha));
@@ -350,6 +353,12 @@
     if (met.tipo === 'misiones') return D.misiones.filter(x => enSemana(x) && x.hecha && misionPorId(x.id).tag === met.tag).length +
       D.libres.filter(l => enSemana(l) && l.tags.includes(met.tag) && !l.cumplio).length;
     return 0;
+  }
+  function pasosTutorial() {
+    const def = C.misiones_principales.find(x => x.id === 'MP-INI'), v = D.visto || {};
+    const hecho = { registro: D.registros.length > 0, checkin: D.checkins.length > 0, mision: D.misiones.some(m => m.hecha), extra: D.libres.length > 0,
+      revision: D.revisiones.length > 0, perfil: !!v.perfil, resumen: !!v.resumen };
+    return (def.pasos || []).map(p => Object.assign({}, p, { hecho: !!hecho[p.id] }));
   }
   const textoPrincipal = mp => conDestino(principalDef(mp).descripcion).replace('{n}', mp.meta);
   // Si se cumplió: fragmentos + el siguiente adorno, una sola vez.
@@ -374,9 +383,23 @@
   }
   const umbralNivel = n => C.progreso.base_nivel / 2 * n * (n - 1);      // XP para llegar al nivel n (1→0, 2→50, 3→150…)
   function nivelXP(xp) {
-    let n = 1; while (xp >= umbralNivel(n + 1)) n++;
-    return { n, xp, desde: umbralNivel(n), hasta: umbralNivel(n + 1) };
+    const max = C.progreso.nivel_max || 99;
+    let n = 1; while (n < max && xp >= umbralNivel(n + 1)) n++;
+    return { n, xp, desde: umbralNivel(n), hasta: n >= max ? Math.max(xp, umbralNivel(n)) + 1 : umbralNivel(n + 1), max: n >= max };
   }
+  // Habilidades: suben con las misiones (secundarias y extra) de su tipo.
+  function habilidades() {
+    const H = C.progreso.habilidad, tags = [];
+    D.misiones.filter(m => m.hecha && !m.por_libre).forEach(m => tags.push(misionPorId(m.id).tag));
+    D.libres.forEach(l => l.tags.forEach(t => tags.push(t)));
+    return C.habilidades.map(h => {
+      const xp = tags.filter(t => h.tags.includes(t)).length * H.xp_por_mision;
+      let n = 1; while (n < H.max && xp >= H.base / 2 * (n + 1) * n) n++;
+      const desde = H.base / 2 * n * (n - 1), hasta = H.base / 2 * (n + 1) * n;
+      return Object.assign({}, h, { xp, n, pct: n >= H.max ? 100 : Math.round(100 * (xp - desde) / (hasta - desde)) });
+    });
+  }
+  const habilidadDeTag = tag => C.habilidades.find(h => h.tags.includes(tag));
   const desbloqueado = id => { const d = C.progreso.desbloqueos.find(x => x.id === id); return !!d && d.activo && nivelXP(xpTotal()).n >= d.nivel; };
   // Si el nivel subió desde la última vez, avisa una sola vez.
   function revisarNivel() {
@@ -398,7 +421,7 @@
     let html = '<div class="panel misiones">' +
       '<button class="mp" id="mp"><span class="row between"><span class="small gold-t">💎 Misión de la semana</span><span class="tiny">' + (mp.completada ? '✓ Cumplida' : prog + '/' + mp.meta) + '</span></span>' +
       '<b>' + esc(principalDef(mp).titulo) + '</b><span class="barra-p"><i style="width:' + pct + '%"></i></span>' +
-      '<small>' + esc(textoPrincipal(mp)) + '</small></button>';
+      '<small>' + esc(principalDef(mp).meta.tipo === 'tutorial' && !mp.completada ? 'Siguiente: ' + ((pasosTutorial().find(p => !p.hecho) || {}).texto || '') : textoPrincipal(mp)) + '</small></button>';
     if (pedirChk) {
       html += '<div class="chk"><p class="small"><b>' + esc(C.checkin.titulo) + '</b> <span class="tiny">· opcional</span></p><div class="chk-ops">' +
         C.checkin.opciones.map(o => '<button class="pill sm2" data-chk="' + o.estado + '">' + o.emoji + ' ' + esc(o.texto) + '</button>').join('') +
@@ -409,7 +432,7 @@
         const d = misionPorId(m.id), frn = C.franjas.find(x => x.id === m.franja);
         const puede = !m.hecha && (m.opciones || []).length > 1;
         return '<div class="sec' + (m.hecha ? ' ok' : '') + '"><span class="e" aria-hidden="true">' + esc(d.emoji || '💠') + '</span>' +
-          '<span class="t">' + esc(conDestino(d.texto)) + '<small>' + esc(frn ? frn.nombre : '') + ' · +' + PM().fragmentos_por_mision + ' 💠' +
+          '<span class="t">' + esc(conDestino(d.texto)) + '<small>' + esc(frn ? frn.nombre : '') + ' · <b class="xp">+' + C.progreso.xp.mision + ' XP</b> · +' + PM().fragmentos_por_mision + ' 💠' + (habilidadDeTag(d.tag) ? ' <span title="' + esc(habilidadDeTag(d.tag).nombre) + '">' + habilidadDeTag(d.tag).emoji + '↑</span>' : '') +
           (puede ? ' · <button class="link-in" data-swap="' + m.franja + '">Otra</button>' : '') + '</small></span>' +
           '<button class="pill sm' + (m.hecha ? ' hecho' : '') + '" data-m="' + m.franja + '">' + (m.hecha ? '✓' : 'Hecha') + '</button></div>';
       }).join('') : '<p class="tiny">Registra tu primer día para recibir misiones.</p>');
@@ -425,7 +448,7 @@
     const f = hoy();
     app.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => {
       const m = D.misiones.find(x => x.fecha === f && x.franja === b.dataset.m); if (!m) return;
-      marcarMision(m); if (m.hecha) toast('+' + PM().fragmentos_por_mision + ' 💠 fragmento'); rehacer();
+      marcarMision(m); if (m.hecha) { const h = habilidadDeTag(misionPorId(m.id).tag); toast('+' + C.progreso.xp.mision + ' XP · +' + PM().fragmentos_por_mision + ' 💠' + (h ? ' · ' + h.nombre : '')); } rehacer(); revisarNivel();
     }));
     app.querySelectorAll('[data-swap]').forEach(b => b.addEventListener('click', () => {
       const m = D.misiones.find(x => x.fecha === f && x.franja === b.dataset.swap); if (m) { cambiarMision(m); rehacer(); }
@@ -446,19 +469,28 @@
   function siguienteNivel(M) { return C.niveles.find(x => x.min > M) || null; }
   const puntajeDeM = M => Math.round((0.5 + M / 100) * C.parametros.patrimonio);
   const DIMN = { S: 'Salud', V: 'Vínculos', E: 'Estabilidad', P: 'Propósito' };
+  // Gemas escondidas (p. ej., Rubí): aparecen por condiciones especiales del usuario y quedan en su colección.
+  function gemaEspecial() {
+    const regs = ventana(hoy(), 7);
+    const g = (C.gemas_especiales || []).find(x => regs.filter(r => tiene(r, x.condicion.carta) && (!x.condicion.con || tiene(r, x.condicion.con))).length >= x.condicion.dias);
+    if (g && D.descubiertas && !D.descubiertas.some(d => d.id === g.id)) { D.descubiertas.push({ id: g.id, fecha: hoy() }); save(); toast('💎 ¡Descubriste una gema escondida: ' + g.nombre + '!'); }
+    return g || null;
+  }
   function estadoAvatar(sem, reg) {
     const A = C.avatar, hi = A.umbral_alto, lo = A.umbral_bajo;
+    const base = nivelDe(sem.M), esp = gemaEspecial(), rubi = !!esp;
     const ultimo = D.registros[D.registros.length - 1];
     const dormido = ultimo && diffDays(ultimo.fecha, hoy()) <= 1 && tiene(ultimo, 'SAL-SUE-P1');
     const frena = ['S', 'V', 'E', 'P'].filter(k => !(k === 'E' && sem.sinE)).sort((a, b) => sem[a] - sem[b])[0];
     let frase;
     if (!reg) frase = A.frases.sin_registro;
     else if (D.registros.length < 3) frase = A.frases.inicio;
+    else if (rubi) frase = esp.frase;
     else if (sem.M >= 60) frase = A.frases.brillando;
     else if (dormido) frase = A.frases.sueno;
     else frase = A.frases[frena];
     return {
-      nivel: nivelDe(sem.M), M: sem.M, frena, frase,
+      nivel: rubi ? Object.assign({}, esp, { min: base.min }) : base, gemaBase: base, rubi, M: sem.M, frena, frase,
       animo: sem.M >= 60 ? 'feliz' : sem.M >= 45 ? 'bien' : sem.M >= 30 ? 'tranquila' : 'baja',
       dormida: !!dormido, compania: sem.V >= hi, sola: sem.V < lo, rumbo: sem.P >= hi, base: sem.E >= hi ? 'firme' : sem.E < lo ? 'floja' : 'normal',
       brillos: sem.M >= 75 ? 4 : sem.M >= 60 ? 3 : sem.M >= 45 ? 2 : sem.M >= 30 ? 1 : 0,
@@ -496,7 +528,7 @@
   }
   function botonNivel() {
     const nv = nivelXP(xpTotal()), pct = Math.round(100 * (nv.xp - nv.desde) / (nv.hasta - nv.desde));
-    return '<button class="nivbtn" id="nivel" aria-label="Nivel ' + nv.n + ', ver tu progreso"><b>Nivel ' + nv.n + '</b><span class="barra-p"><i style="width:' + pct + '%"></i></span><small>' + (nv.xp - nv.desde) + '/' + (nv.hasta - nv.desde) + ' XP ›</small></button>';
+    return '<button class="nivbtn" id="nivel" aria-label="Nivel ' + nv.n + ', ver tu progreso"><b>Nivel ' + nv.n + '</b><span class="barra-p"><i style="width:' + (nv.max ? 100 : pct) + '%"></i></span><small>' + (nv.max ? 'Máximo' : (nv.xp - nv.desde) + '/' + (nv.hasta - nv.desde) + ' XP') + ' ›</small></button>';
   }
   function bloqueAvatar(sem, reg, res, frase) {
     const st = estadoAvatar(sem, reg), sig = siguienteNivel(st.M);
@@ -506,7 +538,7 @@
     return '<div class="panel gemabox">' +
       '<button class="avatar" id="avatar" aria-label="Gemys, tu gema">' + avatarSVG(st, 168) + '</button>' +
       '<p class="burbuja"><span class="quien">Gemys</span>' + esc(frase || st.frase) + '</p>' +
-      '<p class="nivel">' + esc(st.nivel.nombre) + (delta != null ? ' <span class="delta ' + (delta >= 0 ? 'up' : 'down') + '">' + (delta >= 0 ? '+' : '') + delta + '</span>' : '') + '</p>' +
+      '<p class="nivel">' + esc(st.nivel.nombre) + (st.rubi ? ' <span class="tiny">· especial</span>' : '') + (delta != null ? ' <span class="delta ' + (delta >= 0 ? 'up' : 'down') + '">' + (delta >= 0 ? '+' : '') + delta + '</span>' : '') + '</p>' +
       '<p class="small muted">' + (sig ? 'Faltan <b>' + falta + '</b> para ' + esc(sig.nombre) : 'Nivel máximo') + ' · ' + sem.puntaje + ' pts' +
         (d && sig ? ' · Frena: <b>' + esc(d.nombre) + '</b>' : '') + '</p>' + botonNivel() + '</div>';
   }
@@ -670,14 +702,14 @@
     else if (sinCopia && reg) frase = 'Hagamos una copia de tus datos fuera del celular: toca 📦 abajo.';
     const icono = (id, emo, txt, punto) => '<button class="ico" id="' + id + '" aria-label="' + txt + '"><span aria-hidden="true">' + emo + '</span><small>' + txt + '</small>' + (punto ? '<i class="badge"></i>' : '') + '</button>';
     render(
-      '<div class="top"><span class="brand"><i aria-hidden="true"></i>Hola, ' + esc(D.perfil.apodo) + '</span>' +
+      '<div class="top"><button class="brand brandbtn" id="perfil" aria-label="Tu perfil"><i aria-hidden="true"></i>Hola, ' + esc(D.perfil.apodo) + ' ›</button>' +
         '<span class="row" style="gap:6px"><button class="chip gold" id="racha" aria-label="Racha: ' + ra.dias + ' días">🔥 ' + ra.dias + (D.racha.pausa ? ' ⏸️' : '') + '</button>' +
         '<button class="chip gold" id="gemas" aria-label="Fragmentos: ' + D.gemas.fragmentos + '">💠 ' + D.gemas.fragmentos + '</button></span></div>' +
       (sem ? bloqueAvatar(sem, reg, res, frase)
            : '<div class="panel gemabox"><button class="avatar" id="avatar" aria-label="Gemys">' + avatarSVG({ nivel: C.niveles[0], animo: 'bien', brillos: 0, base: 'normal', adorno: D.gemas.equipado }, 168) + '</button>' +
              '<p class="burbuja"><span class="quien">Gemys</span>¡Hola! Soy Gemys, tu gema. Registra tu primer día y te muestro en qué nivel empezamos.</p>' + botonNivel() + '</div>') +
       misiones +
-      '<div class="barra">' +
+      '<div class="spacer"></div><div class="barra">' +
         '<button class="btn' + (reg ? ' sec' : '') + '" id="reg">' + (reg ? '✓ Editar hoy' : 'Registrar hoy') + '</button>' +
         icono('rev', '🗓️', 'Revisión', revPend) + icono('dat', '📦', 'Datos', sinCopia) + icono('ayu', '🛟', 'Ayuda', false) + '</div>');
     app.firstElementChild.classList.add('home');
@@ -689,6 +721,7 @@
     on('#racha', 'click', () => calendario());
     on('#gemas', 'click', tienda);
     on('#nivel', 'click', resumen);
+    on('#perfil', 'click', perfil);
     enlazarMisiones(inicio);
     revisarNivel();
   }
@@ -723,6 +756,74 @@
       if (G.fragmentos < a.costo) return toast('Te faltan ' + (a.costo - G.fragmentos) + ' 💠');
       G.fragmentos -= a.costo; G.adornos.push(a.id); G.equipado = a.id; save(); toast('✨ ' + a.nombre + ' para Gemys'); tienda();
     });
+  }
+
+  /* ---------- pantalla 12: perfil ---------- */
+  function perfil() {
+    if (!D.visto.perfil) { D.visto.perfil = hoy(); save(); revisarPrincipal(); }
+    const p = D.perfil, nv = nivelXP(xpTotal()), habs = habilidades(), f = hoy(), dp = D.datos_personales || {};
+    const res = D.registros.length ? calcular(f) : null, sem = res || (D.semanas.length ? D.semanas[D.semanas.length - 1] : null);
+    const st = sem ? estadoAvatar(sem, regDe(f)) : { nivel: C.niveles[0], animo: 'bien', brillos: 0, base: 'normal', adorno: D.gemas.equipado };
+    const pv = C.parametros.vinculos, regs7 = ventana(f, 7);
+    const estadoCarta = id => { const marc = regs7.filter(r => tiene(r, id)); return marc.filter(r => tiene(r, 'VIN-CON-P3')).length >= pv.dias_cercano ? 'cercano' : marc.length ? 'presente' : 'distante'; };
+    const icoEstado = { cercano: '💛 Cercano', presente: '🙂 Presente', distante: '🌫️ Distante' };
+    const notas = D.libres.filter(l => l.tags.includes('aprender') && l.nota).slice(-5).reverse();
+    const aprendiDias = D.registros.filter(r => tiene(r, 'PRO-MET-S7')).length;
+    const logrados = C.progreso.desbloqueos.filter(d => d.activo && nv.n >= d.nivel);
+    const rutas = [['explorar', '🧭 Explorar'], ['arrancar', '🚩 Arrancar'], ['sostener', '🛤️ Sostener']];
+    render(
+      '<div class="top"><button class="back" id="back" aria-label="Volver">←</button>' + brand() + '<span class="chip gold">Nivel ' + nv.n + '</span></div>' +
+      '<div class="panel perfil-top"><div class="avatar">' + avatarSVG(st, 84) + '</div><div><h2>' + esc(p.apodo) + '</h2><p class="small muted">Código ' + esc(p.id_probador) + ' · ' + nv.xp + ' XP</p></div></div>' +
+      '<p class="lab">Tu información</p><div class="panel stack" style="gap:8px">' +
+        '<label class="small">Nombre o apodo<input type="text" id="apodo" maxlength="20" value="' + esc(p.apodo) + '"></label>' +
+        '<p class="small">Tu meta ahora</p><div class="chk-ops">' + rutas.map(r => '<button class="pill sm2' + (p.ruta_proposito === r[0] ? ' sel' : '') + '" data-ruta="' + r[0] + '">' + r[1] + '</button>').join('') + '</div>' +
+        '<label class="small">Tu destino (opcional)<input type="text" id="destino" maxlength="60" placeholder="Terminar mi carrera" value="' + esc(p.destino || '') + '"></label>' +
+        '<label class="small">Número de tu persona SOS (opcional)<input type="tel" id="sostel" inputmode="tel" value="' + esc(p.sos_tel || '') + '"></label>' +
+        '<p class="tiny">Tu código de probador no cambia aunque cambies tu nombre.</p>' +
+        '<button class="btn" id="guardar" style="min-height:46px">Guardar cambios</button></div>' +
+      '<p class="lab">Habilidades</p><div class="panel stack" style="gap:10px">' + habs.map(h =>
+        '<div class="hab"><span class="e">' + h.emoji + '</span><span class="grow"><span class="row between"><b class="small">' + esc(h.nombre) + '</b><span class="tiny">Nv ' + h.n + '</span></span><span class="barra-p"><i style="width:' + h.pct + '%"></i></span></span></div>').join('') +
+        '<p class="tiny">Suben con las misiones del día y las misiones extra de cada tipo.</p></div>' +
+      '<p class="lab">Mejoras</p><div class="panel">' + logrados.map(d => '<p class="small" style="margin:3px 0">✅ ' + esc(d.nombre) + '</p>').join('') +
+        (D.gemas.adornos.length ? '<p class="small" style="margin-top:6px">✨ Adornos: ' + esc(D.gemas.adornos.map(id => (C.adornos.find(a => a.id === id) || {}).nombre).join(', ')) + '</p>' : '') + '</div>' +
+      '<p class="lab">Colección de gemas</p><div class="panel"><div class="coleccion">' +
+        C.niveles.map(n => '<span><i style="background:' + n.color + '"></i>' + esc(n.nombre) + '</span>').join('') +
+        (C.gemas_especiales || []).map(g => { const ok = D.descubiertas.some(d => d.id === g.id); return '<span' + (ok ? '' : ' class="oculta"') + '><i style="background:' + (ok ? g.color : 'var(--line2)') + '"></i>' + (ok ? esc(g.nombre) : '???') + '</span>'; }).join('') +
+        '</div><p class="tiny" style="margin-top:6px">' + C.niveles.length + ' gemas según tu semana + gemas escondidas por condiciones especiales. Descubiertas: ' + D.descubiertas.length + ' de ' + (C.gemas_especiales || []).length + '.</p></div>' +
+      '<p class="lab">Conocimientos</p><div class="panel"><p class="small">📖 Días en que aprendiste algo: <b>' + aprendiDias + '</b></p>' +
+        (notas.length ? notas.map(l => '<p class="small muted" style="margin-top:4px">· ' + esc(l.nota) + ' <span class="tiny">(' + esc(fechaLarga(l.fecha)) + ')</span></p>').join('') : '<p class="tiny" style="margin-top:4px">Usa «Hice algo extra → Aprendí algo» con una nota para guardar lo que aprendes.</p>') + '</div>' +
+      '<p class="lab">Relaciones y vínculos</p><div class="panel">' +
+        '<p class="small">🛟 Persona SOS: <b>' + (p.sos ? 'Sí' : 'Aún no') + '</b> · 🏡 Familia o similar: <b>' + (p.familiar ? 'Sí' : 'Aún no') + '</b></p>' +
+        pv.cartas.map(id => '<p class="small" style="margin-top:4px">' + esc(IDX[id].card.emoji + ' ' + IDX[id].card.texto) + ': ' + icoEstado[estadoCarta(id)] + '</p>').join('') +
+        '<p class="tiny" style="margin-top:6px">Esta semana, según tus cartas. No tener pareja no resta.</p></div>' +
+      '<p class="lab">Datos personales (opcional)</p><div class="panel stack" style="gap:8px">' +
+        '<p class="tiny">Se guardan solo en este celular. No se usan para el puntaje, no cambian a Gemys y no van en el CSV.</p>' +
+        '<div class="dp">' + C.perfil.datos_personales.map(x => '<label class="small">' + esc(x.nombre) + ' (' + esc(x.unidad) + ')<input type="number" inputmode="numeric" id="dp_' + x.id + '" min="' + x.min + '" max="' + x.max + '" value="' + esc(dp[x.id] || '') + '"></label>').join('') + '</div>' +
+        '<p class="err" id="errdp"></p><div class="row" style="gap:8px"><button class="btn sec grow" id="guardardp" style="min-height:44px">Guardar datos</button>' +
+        (D.datos_personales ? '<button class="btn ghost" id="borrardp" style="min-height:44px;width:auto">Borrar</button>' : '') + '</div></div>');
+    on('#back', 'click', inicio);
+    on('[data-ruta]', 'click', e => { app.querySelectorAll('[data-ruta]').forEach(b => b.classList.toggle('sel', b === e.currentTarget)); });
+    on('#guardar', 'click', () => {
+      const ap = document.getElementById('apodo').value.trim();
+      if (!ap) return toast('Escribe un nombre o apodo');
+      const sel = app.querySelector('[data-ruta].sel');
+      p.apodo = ap; p.destino = document.getElementById('destino').value.trim(); p.sos_tel = document.getElementById('sostel').value.trim();
+      if (p.sos_tel) p.sos = true;
+      if (sel) p.ruta_proposito = sel.dataset.ruta;
+      save(); toast('Cambios guardados'); perfil();
+    });
+    on('#guardardp', 'click', () => {
+      const out = {};
+      for (const x of C.perfil.datos_personales) {
+        const v = document.getElementById('dp_' + x.id).value.trim();
+        if (!v) continue;
+        const n = Number(v);
+        if (!(n >= x.min && n <= x.max)) { document.getElementById('errdp').textContent = esc(x.nombre) + ': escribe un valor entre ' + x.min + ' y ' + x.max + '.'; return; }
+        out[x.id] = n;
+      }
+      D.datos_personales = Object.keys(out).length ? Object.assign(out, { actualizado: hoy() }) : null; save(); toast('Datos guardados en este celular'); perfil();
+    });
+    on('#borrardp', 'click', () => { D.datos_personales = null; save(); toast('Datos personales borrados'); perfil(); });
   }
 
   /* ---------- pantalla 9: calendario de racha ---------- */
@@ -788,8 +889,8 @@
       if (pendiente) { marcarMision(pendiente); pendiente.por_libre = true; }
       else if (l.premiada) D.gemas.fragmentos += PM().fragmentos_por_mision;
       save(); revisarPrincipal();
-      toast(pendiente ? '✓ Contó para tu misión: ' + conDestino(misionPorId(pendiente.id).texto).slice(0, 40) + '…' : l.premiada ? '⭐ Misión extra · +1 💠' : '⭐ Misión extra guardada');
-      volver();
+      toast(pendiente ? '✓ Contó para tu misión · +' + C.progreso.xp.mision + ' XP' : l.premiada ? '⭐ Misión extra · +' + C.progreso.xp.libre + ' XP · +1 💠' : '⭐ Misión extra guardada');
+      volver(); revisarNivel();
     });
   }
 
@@ -806,6 +907,7 @@
     return puntos.sort((a, b) => a.v - b.v).slice(0, 3).map(x => x.id);
   }
   function resumen() {
+    if (!D.visto.resumen) { D.visto.resumen = hoy(); save(); revisarPrincipal(); }
     const f = hoy(), nv = nivelXP(xpTotal()), G = D.gemas, sem = D.registros.length ? calcular(f) : null;
     const mp = asegurarPrincipal(), prog = Math.min(progresoPrincipal(mp), mp.meta);
     const cuenta = arr => { const c = {}; arr.forEach(x => c[x] = (c[x] || 0) + 1); return Object.entries(c).sort((a, b) => b[1] - a[1]); };
@@ -832,6 +934,7 @@
       '<div class="panel gold"><div class="row between"><p class="small gold-t">💎 Misión de la semana</p><span class="tiny">' + (mp.completada ? '✓ Cumplida' : prog + ' de ' + mp.meta) + '</span></div>' +
         '<p style="font-weight:700;margin-top:2px">' + esc(principalDef(mp).titulo) + '</p><p class="small muted">' + esc(textoPrincipal(mp)) + '</p>' +
         '<span class="barra-p" style="margin-top:8px"><i style="width:' + Math.round(100 * prog / mp.meta) + '%"></i></span>' +
+        (principalDef(mp).meta.tipo === 'tutorial' ? '<div style="margin-top:8px">' + pasosTutorial().map(x => '<p class="small" style="margin:3px 0">' + (x.hecho ? '✅ ' : '⬜ ') + esc(x.texto) + '</p>').join('') + '</div>' : '') +
         (elegir.length > 1 ? '<p class="small" style="margin-top:10px"><b>Elige tu misión de esta semana</b></p><div class="stack" style="gap:6px;margin-top:6px">' +
           elegir.map(id => { const d = C.misiones_principales.find(x => x.id === id); return '<button class="pill sm2" data-mp="' + id + '" style="text-align:left">' + (id === mp.id ? '✓ ' : '') + esc(d.titulo) + '</button>'; }).join('') + '</div>' : '') + '</div>' +
       (favs ? '<p class="lab">Lo que más elegiste</p><div class="favs">' + favs + '</div>' : '') +

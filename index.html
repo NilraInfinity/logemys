@@ -128,7 +128,7 @@ label.check input{width:22px;height:22px;margin-top:1px;accent-color:var(--acc);
 .btn.gold{background:var(--gem);color:#2A1F05}
 /* Inicio en una sola pantalla */
 .home{gap:10px;min-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px)}
-.home .gemabox{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 12px 12px;min-height:0}
+.home .gemabox{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 12px 8px}
 .home .avatar svg{height:clamp(70px,16dvh,150px);width:auto}
 .home .burbuja{margin:6px 4px 6px;font-size:14px}
 .home .nivel{font-size:24px;line-height:1.1}
@@ -149,7 +149,7 @@ label.check input{width:22px;height:22px;margin-top:1px;accent-color:var(--acc);
 .ico .badge{position:absolute;top:6px;right:7px;margin:0}
 /* Chips, nivel, calendario y resumen */
 button.chip{font:inherit;font-size:14px;font-weight:700;cursor:pointer;min-height:36px}
-.nivbtn{appearance:none;background:none;border:0;font:inherit;color:var(--ink);cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;max-width:300px;margin-top:6px;padding:4px 0}
+.nivbtn{appearance:none;background:none;border:0;border-top:1px solid var(--line);font:inherit;color:var(--ink);cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;margin-top:8px;padding:8px 2px 0}
 .nivbtn b{font-size:13px}
 .nivbtn small{font-size:11px;color:var(--muted);white-space:nowrap}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
@@ -174,6 +174,23 @@ button.chip{font:inherit;font-size:14px;font-weight:700;cursor:pointer;min-heigh
 .hist div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
 .hist span{width:100%;border-radius:6px 6px 2px 2px;border:1px solid var(--line2)}
 .hist small{font-size:10px;color:var(--muted)}
+/* Perfil */
+.brandbtn{appearance:none;background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--ink);cursor:pointer;min-height:40px}
+.perfil-top{display:flex;align-items:center;gap:14px}
+.perfil-top .avatar{margin:0}
+.panel label.small{display:flex;flex-direction:column;gap:4px;color:var(--muted)}
+.panel label.small input{color:var(--ink)}
+.hab{display:flex;align-items:center;gap:10px}
+.hab .e{font-size:22px;width:28px;text-align:center}
+.hab .barra-p{margin-top:4px;height:6px}
+.dp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+input[type=number]{width:100%;font:inherit;font-size:17px;padding:11px 10px;border-radius:12px;border:1px solid var(--line2);background:var(--card);color:var(--ink)}
+.pill.sel{background:var(--acc-bg);border:2px solid var(--acc-line);color:var(--ink)}
+.coleccion{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.coleccion span{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
+.coleccion i{width:22px;height:22px;transform:rotate(45deg);border-radius:4px;border:1px solid var(--line2)}
+.coleccion .oculta{opacity:.6}
+.xp{color:var(--acc);font-weight:800}
 /* Misiones */
 .misiones{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
 .mp{appearance:none;background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;gap:3px}
@@ -196,8 +213,8 @@ button.chip{font:inherit;font-size:14px;font-weight:700;cursor:pointer;min-heigh
 .chk .link{min-height:32px;padding:4px 0}
 .prox{margin-top:2px}
 .ador .carta{min-height:76px}
-@media (max-height:760px){.mp small{display:none}.home .burbuja{font-size:13px}}
-@media (max-height:640px){.home{gap:7px}.home .avatar svg{height:60px}.home .nivel{font-size:20px}.home .gemabox{padding:8px 10px}.misiones{padding:10px 12px;gap:6px}.sec .t{font-size:13px}.barra .btn,.ico{min-height:50px}.home .burbuja{font-size:13px;margin:4px}.minis{margin-top:6px;padding-top:6px}.mini{font-size:18px}}
+@media (max-height:760px){.mp small{display:none}.home .burbuja{font-size:13px;margin:4px}.home .avatar svg{height:clamp(64px,13dvh,120px)}.sec .t{font-size:13.5px}.home .gemabox{padding-top:6px}}
+@media (max-height:640px){.home{gap:6px}.home .avatar svg{height:52px}.home .quien{display:none}.nivbtn{margin-top:4px;padding-top:6px}.secs{gap:4px}.home .nivel{font-size:20px}.home .gemabox{padding:8px 10px}.misiones{padding:10px 12px;gap:6px}.sec .t{font-size:13px}.barra .btn,.ico{min-height:50px}.home .burbuja{font-size:13px;margin:4px}.minis{margin-top:6px;padding-top:6px}.mini{font-size:18px}}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);background:var(--ink);color:var(--bg);
   padding:10px 16px;border-radius:999px;font-size:14px;font-weight:600;z-index:9;max-width:90vw;text-align:center}
 a.btn,.lineas a{text-decoration:none}

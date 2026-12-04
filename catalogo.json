@@ -1,5 +1,5 @@
 {
-  "version": "1.3",
+  "version": "1.4",
   "parametros": {
     "umbral_patron": 3,
     "patrimonio": 500,
@@ -1362,19 +1362,25 @@
     {
       "id": "amatista",
       "nombre": "Amatista",
-      "min": 30,
+      "min": 25,
       "color": "#9B7BD4"
+    },
+    {
+      "id": "topacio",
+      "nombre": "Topacio",
+      "min": 38,
+      "color": "#E8B94A"
     },
     {
       "id": "esmeralda",
       "nombre": "Esmeralda",
-      "min": 45,
+      "min": 50,
       "color": "#3BAE7E"
     },
     {
       "id": "zafiro",
       "nombre": "Zafiro",
-      "min": 60,
+      "min": 62,
       "color": "#5B8FE0"
     },
     {
@@ -1454,12 +1460,42 @@
       "dimension": null,
       "componente": null,
       "titulo": "Conoce a Gemys",
-      "descripcion": "Registra tu día en {n} días de esta semana.",
+      "descripcion": "Descubre todo lo que Gemys puede hacer por ti: {n} pasos.",
       "meta": {
-        "tipo": "registros",
-        "n": 5
+        "tipo": "tutorial",
+        "n": 7
       },
-      "tag": null
+      "tag": null,
+      "pasos": [
+        {
+          "id": "registro",
+          "texto": "Registra tu primer día"
+        },
+        {
+          "id": "checkin",
+          "texto": "Responde «¿Cómo amaneciste?» (en la mañana)"
+        },
+        {
+          "id": "mision",
+          "texto": "Cumple una misión del día"
+        },
+        {
+          "id": "extra",
+          "texto": "Registra una misión extra"
+        },
+        {
+          "id": "revision",
+          "texto": "Haz la revisión semanal"
+        },
+        {
+          "id": "perfil",
+          "texto": "Visita tu perfil (toca tu nombre)"
+        },
+        {
+          "id": "resumen",
+          "texto": "Mira tu progreso (toca tu nivel)"
+        }
+      ]
     },
     {
       "id": "MP-SUE",
@@ -2500,6 +2536,129 @@
         "nombre": "Gemys con IA",
         "activo": false
       }
+    ],
+    "nivel_max": 50,
+    "habilidad": {
+      "xp_por_mision": 5,
+      "base": 20,
+      "max": 10
+    }
+  },
+  "habilidades": [
+    {
+      "id": "descanso",
+      "nombre": "Descanso",
+      "emoji": "😴",
+      "tags": [
+        "descanso"
+      ]
+    },
+    {
+      "id": "energia",
+      "nombre": "Energía física",
+      "emoji": "🏃",
+      "tags": [
+        "movimiento"
+      ]
+    },
+    {
+      "id": "nutricion",
+      "nombre": "Nutrición",
+      "emoji": "🥗",
+      "tags": [
+        "comida"
+      ]
+    },
+    {
+      "id": "calma",
+      "nombre": "Calma",
+      "emoji": "🌿",
+      "tags": [
+        "pausa"
+      ]
+    },
+    {
+      "id": "vinculos",
+      "nombre": "Vínculos",
+      "emoji": "🤝",
+      "tags": [
+        "contacto",
+        "ayuda"
+      ]
+    },
+    {
+      "id": "finanzas",
+      "nombre": "Finanzas",
+      "emoji": "🧾",
+      "tags": [
+        "ahorro"
+      ]
+    },
+    {
+      "id": "enfoque",
+      "nombre": "Enfoque",
+      "emoji": "🧭",
+      "tags": [
+        "meta",
+        "orden"
+      ]
+    },
+    {
+      "id": "aprendizaje",
+      "nombre": "Aprendizaje",
+      "emoji": "📖",
+      "tags": [
+        "aprender"
+      ]
+    },
+    {
+      "id": "desconexion",
+      "nombre": "Desconexión",
+      "emoji": "📵",
+      "tags": [
+        "pantalla"
+      ]
+    }
+  ],
+  "perfil": {
+    "datos_personales": [
+      {
+        "id": "edad",
+        "nombre": "Edad",
+        "unidad": "años",
+        "min": 13,
+        "max": 110
+      },
+      {
+        "id": "peso",
+        "nombre": "Peso",
+        "unidad": "kg",
+        "min": 25,
+        "max": 350
+      },
+      {
+        "id": "altura",
+        "nombre": "Altura",
+        "unidad": "cm",
+        "min": 100,
+        "max": 250
+      }
     ]
-  }
+  },
+  "gemas_especiales": [
+    {
+      "id": "rubi",
+      "nombre": "Rubí",
+      "color": "#D2334C",
+      "descripcion": "Gema especial: el cariño de esta semana",
+      "condicion": {
+        "carta": "VIN-CON-S7",
+        "con": "VIN-CON-P3",
+        "dias": 3
+      },
+      "frase": "¡Esta semana brillo en rojo! El cariño también nos da energía.",
+      "oculta": true,
+      "pista": "Aparece cuando el cariño se nota varios días de la semana."
+    }
+  ]
 }
