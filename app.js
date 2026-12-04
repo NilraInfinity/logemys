@@ -35,8 +35,11 @@
   /* ---------- almacenamiento ---------- */
   function nuevo() {
     return { version: 1, perfil: null, registros: [], revisiones: [], semanas: [],
-      racha: { dias: 0, escudos: 0, ultimo: null, pausa: false }, retos: [], exportado: null };
+      racha: { dias: 0, escudos: 0, ultimo: null, pausa: false }, retos: [], exportado: null,
+      checkins: [], checkin_omitido: [], misiones: [], principales: [], gemas: { fragmentos: 0, adornos: [], equipado: null } };
   }
+  // Completa campos de versiones anteriores sin perder datos.
+  function migrar(x) { const b = nuevo(); Object.keys(b).forEach(k => { if (x[k] === undefined) x[k] = b[k]; }); x.gemas = Object.assign(b.gemas, x.gemas); return x; }
   function load() { try { const r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(D)); return true; }
@@ -173,7 +176,8 @@
     const ant = D.semanas.filter(s => s.semana < semana).pop();
     const M = ant ? ant.M + P.suavizado_moral * (Mobj - ant.M) : Mobj;
     const puntaje = Math.round((0.5 + M / 100) * P.patrimonio);
-    return { semana, fecha: fin, S: N.S, V: N.V, E: N.E, P: N.P, Mobj, M, puntaje, sinE, dias: n,
+    const calma = clamp(1 + (avg(vals('SAL-ANI')) || 0) / 0.06, 0, 1);
+    return { semana, fecha: fin, S: N.S, V: N.V, E: N.E, P: N.P, Mobj, M, puntaje, sinE, dias: n, comp: { sueno, alimentacion: alim, actividad: act, calma },
       combinaciones: S_comb.concat(V_comb, E_comb, P_comb), anterior: ant || null };
   }
   function actualizarSemana() {
@@ -220,72 +224,189 @@
   }
   function hash(s) { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); }
 
-  // Puerta única para mensajes y retos (v1: motor de reglas; v2: podría usar IA con el mismo contrato).
-  function generarMensaje(ctx) { return motorReglas(ctx); }
+  /* ---------- misiones: franjas, check-in, secundarias y principal ---------- */
+  const horaActual = () => (typeof window.LOGEMYS_HORA === 'number' ? window.LOGEMYS_HORA : new Date().getHours());
+  function franjaDe(h) { const x = h < 5 ? h + 24 : h; return C.franjas.find(f => x >= f.desde && x < f.hasta) || C.franjas[C.franjas.length - 1]; }
+  const franjaActual = () => franjaDe(horaActual());
+  const idxFranja = id => C.franjas.findIndex(f => f.id === id);
+  const checkinDe = f => D.checkins.find(c => c.fecha === f);
+  function ultimoRegistro(f) { for (let i = D.registros.length - 1; i >= 0; i--) { const r = D.registros[i]; if (r.fecha <= f) return diffDays(r.fecha, f) <= 1 ? r : null; } return null; }
+  const PM = () => C.parametros.misiones;
+  const destinoTxt = () => D.perfil.destino && D.perfil.ruta_proposito !== 'explorar' ? D.perfil.destino.charAt(0).toLowerCase() + D.perfil.destino.slice(1) : PM().destino_por_defecto;
+  const conDestino = t => String(t || '').replace('{destino}', destinoTxt());
+  const misionPorId = id => C.misiones_secundarias.find(m => m.id === id) || {};
 
-  // ¿Aplica este reto a la situación actual del usuario?
-  function cumpleReto(rt, regs) {
-    const si = rt.si; if (!si) return true;
-    if (si.carta) return regs.filter(r => tiene(r, si.carta)).length >= si.dias;
-    if (si.revision) { const x = IDX[si.revision]; const r = x ? respuestaRev(x.mazo.id) : null; return !!r && r.id === si.revision; }
-    if (si.sin_revision) return !ultimaRevision();
-    if (si.ruta) return D.perfil.ruta_proposito === si.ruta;
-    return false;
+  // Evalúa el disparador de una misión. Devuelve el bono (0 = no aplica; null = misión general).
+  function evaluarSi(si, ctx) {
+    if (!si) return null;
+    if (si.o) { let mejor = 0; si.o.forEach(x => { const v = evaluarSi(x, ctx); if (v && v > mejor) mejor = v; }); return mejor; }
+    const P = PM();
+    if (si.checkin) return ctx.checkin && ctx.checkin.estado === si.checkin ? P.bono_checkin : 0;
+    if (si.carta && si.ultimo) return ctx.ultimo && tiene(ctx.ultimo, si.carta) ? P.bono_condicion : 0;
+    if (si.carta) return ctx.regs.filter(r => tiene(r, si.carta)).length >= si.dias ? P.bono_condicion : 0;
+    if (si.dim_baja) return ctx.frena === si.dim_baja ? P.bono_condicion : 0;
+    if (si.revision) { const x = IDX[si.revision]; const r = x ? respuestaRev(x.mazo.id) : null; return r && r.id === si.revision ? P.bono_condicion : 0; }
+    if (si.sin_revision) return !ultimaRevision() ? P.bono_condicion : 0;
+    if (si.ruta) return D.perfil.ruta_proposito === si.ruta ? P.bono_condicion : 0;
+    return 0;
   }
-  // Aprendizaje: suma si el usuario cumple retos del mismo tipo; resta si este reto no lo ha hecho.
-  function aprendizaje(rt) {
-    const PR = C.parametros.retos, hist = D.retos.filter(r => r.id);
-    const hechos = hist.filter(r => r.cumplido && (r.tag === rt.tag)).length;
-    const ignorados = hist.filter(r => r.id === rt.id && !r.cumplido).length;
-    return Math.min(PR.max_aprendizaje, hechos) - Math.min(PR.max_aprendizaje, ignorados);
+  // Aprendizaje: más misiones del tipo que el usuario cumple; menos de las que ignora.
+  function aprendizaje(m, fecha) {
+    const P = PM(), desde = addDays(fecha, -14), hist = D.misiones.filter(x => x.fecha >= desde && x.fecha < fecha);
+    const hechas = hist.filter(x => x.hecha && misionPorId(x.id).tag === m.tag).length;
+    const ignoradas = hist.filter(x => x.id === m.id && !x.hecha).length;
+    return Math.min(P.max_aprendizaje, hechas) - Math.min(P.max_aprendizaje, ignoradas);
   }
+
+  // Puerta única para elegir misiones (v1: motor de reglas; v2: Gemys con IA, mismo contrato).
+  function generarMision(ctx) { return motorReglas(ctx); }
   function motorReglas(ctx) {
-    const res = ctx.resultado, fin = ctx.fecha, PR = C.parametros.retos;
-    const ayer = D.retos.find(r => r.fecha === addDays(fin, -1));
-    const regs = ventana(fin, 7);
-    const orden = ['S', 'V', 'E', 'P'].sort((a, b) => res[a] - res[b]);
-    const cand = C.retos.filter(rt => cumpleReto(rt, regs) && (!ayer || ayer.id !== rt.id)).map(rt => ({
-      id: rt.id,
-      puntos: PR.bono_dimension[orden.indexOf(rt.dimension)] + (rt.si ? PR.bono_condicion : 0) + aprendizaje(rt),
-      azar: hash(fin + rt.id)
-    }));
+    const P = PM(), orden = ctx.resultado ? ['S', 'V', 'E', 'P'].sort((a, b) => ctx.resultado[a] - ctx.resultado[b]) : ['S', 'V', 'E', 'P'];
+    const ayer = D.misiones.filter(x => x.fecha === addDays(ctx.fecha, -1)).map(x => x.id);
+    const hoyYa = D.misiones.filter(x => x.fecha === ctx.fecha && x.franja !== ctx.franja).map(x => x.id);
+    const cand = [];
+    C.misiones_secundarias.filter(m => m.franja === ctx.franja && !ayer.includes(m.id) && !hoyYa.includes(m.id)).forEach(m => {
+      const b = evaluarSi(m.si, ctx); if (b === 0) return;
+      cand.push({ id: m.id, puntos: P.bono_dimension[orden.indexOf(m.dimension)] + (b || 0) + aprendizaje(m, ctx.fecha), azar: hash(ctx.fecha + m.id) });
+    });
     cand.sort((x, y) => y.puntos - x.puntos || x.azar - y.azar);
-    const opciones = cand.slice(0, PR.opciones).map(c => c.id);
-    const pat = ctx.patrones[0], m = pat ? C.mensajes_patron[pat] : null;
-    return { titulo: m ? m.titulo : 'Reto de hoy', texto: m ? m.texto : null, reto_id: opciones[0] || null, opciones };
+    const opciones = cand.slice(0, P.opciones).map(c => c.id);
+    return { id: opciones[0] || null, opciones };
   }
-  function retoDeHoy() {
+  function contextoMision(f, franja) {
+    const res = D.registros.length ? (calcular(f) || calcular(addDays(f, -1))) : null;
+    const frena = res ? ['S', 'V', 'E', 'P'].filter(k => !(k === 'E' && res.sinE)).sort((a, b) => res[a] - res[b])[0] : null;
+    return { fecha: f, franja, resultado: res, frena, checkin: checkinDe(f), ultimo: ultimoRegistro(f), regs: ventana(f, 7) };
+  }
+  // Crea las misiones de las franjas ya abiertas; rehace la de la mañana si el check-in llegó después.
+  function asegurarMisiones() {
+    const f = hoy(), act = idxFranja(franjaActual().id), chk = checkinDe(f);
+    let cambio = false;
+    C.franjas.forEach((fr, i) => {
+      if (i > act) return;
+      let m = D.misiones.find(x => x.fecha === f && x.franja === fr.id);
+      if (m && !m.hecha && chk && !m.con_checkin && fr.id === 'manana') { D.misiones.splice(D.misiones.indexOf(m), 1); m = null; }
+      if (m) return;
+      const g = generarMision(contextoMision(f, fr.id));
+      if (!g.id) return;
+      D.misiones.push({ fecha: f, franja: fr.id, id: g.id, opciones: g.opciones, hecha: false, con_checkin: !!chk, cambios: 0 });
+      cambio = true;
+    });
+    if (cambio) save();
+  }
+  // Pendientes más recientes primero (máx. 2); las hechas se resumen en una línea.
+  function misionesVisibles() {
+    const f = hoy(), todas = D.misiones.filter(x => x.fecha === f).sort((a, b) => idxFranja(a.franja) - idxFranja(b.franja));
+    const pend = todas.filter(x => !x.hecha), hechas = todas.filter(x => x.hecha);
+    const vis = pend.length ? pend.slice(-PM().max_visibles) : hechas.slice(-1);
+    return { vis, hechas: hechas.filter(x => !vis.includes(x)).length };
+  }
+  const horaTxt = h => h === 12 ? '12 m.' : h > 12 ? (h - 12) + ' p. m.' : h + ' a. m.';
+  function marcarMision(m) {
+    const g = D.gemas, P = PM();
+    m.hecha = !m.hecha;
+    g.fragmentos = Math.max(0, g.fragmentos + (m.hecha ? P.fragmentos_por_mision : -P.fragmentos_por_mision));
+    save(); revisarPrincipal();
+  }
+  function cambiarMision(m) {
+    const ops = m.opciones || [m.id]; if (ops.length < 2 || m.hecha) return;
+    m.id = ops[(ops.indexOf(m.id) + 1) % ops.length]; m.cambios = (m.cambios || 0) + 1; save();
+  }
+
+  // Misión principal: una por semana, según la dimensión (o el componente de Salud) que más frena.
+  function asegurarPrincipal() {
+    const f = hoy(), sem = isoWeek(f);
+    let mp = D.principales.find(x => x.semana === sem);
+    if (mp) return mp;
+    let def;
+    const res = D.registros.length >= 3 ? (calcular(f) || calcular(addDays(f, -1))) : null;
+    if (!res) def = C.misiones_principales.find(x => x.id === 'MP-INI');
+    else {
+      const frena = ['S', 'V', 'E', 'P'].filter(k => !(k === 'E' && res.sinE)).sort((a, b) => res[a] - res[b])[0];
+      if (frena === 'S') {
+        const comp = Object.keys(res.comp).sort((a, b) => res.comp[a] - res.comp[b])[0];
+        def = C.misiones_principales.find(x => x.componente === comp);
+      } else def = C.misiones_principales.find(x => x.dimension === frena);
+      def = def || C.misiones_principales.find(x => x.id === 'MP-VIN');
+    }
+    const lunes = addDays(f, -((parse(f).getDay() + 6) % 7)), restantes = diffDays(f, addDays(lunes, 6)) + 1;
+    const n = def.meta.tipo === 'registros' ? Math.min(def.meta.n, restantes) : def.meta.n;
+    mp = { semana: sem, id: def.id, meta: n, inicio: f, completada: false };
+    D.principales.push(mp); save();
+    return mp;
+  }
+  const principalDef = mp => C.misiones_principales.find(x => x.id === mp.id) || {};
+  function progresoPrincipal(mp) {
+    const def = principalDef(mp), met = def.meta || {};
+    const enSemana = x => isoWeek(x.fecha) === mp.semana;
+    if (met.tipo === 'registros') return D.registros.filter(enSemana).length;
+    if (met.tipo === 'cartas') return D.registros.filter(r => enSemana(r) && met.cartas.some(c => tiene(r, c))).length;
+    if (met.tipo === 'misiones') return D.misiones.filter(x => enSemana(x) && x.hecha && misionPorId(x.id).tag === met.tag).length;
+    return 0;
+  }
+  const textoPrincipal = mp => conDestino(principalDef(mp).descripcion).replace('{n}', mp.meta);
+  // Si se cumplió: fragmentos + el siguiente adorno, una sola vez.
+  function revisarPrincipal() {
+    const mp = D.principales.find(x => x.semana === isoWeek(hoy()));
+    if (!mp || mp.completada || progresoPrincipal(mp) < mp.meta) return null;
+    mp.completada = hoy();
+    D.gemas.fragmentos += PM().fragmentos_por_principal;
+    const ad = C.adornos.find(a => !D.gemas.adornos.includes(a.id));
+    if (ad) { D.gemas.adornos.push(ad.id); if (!D.gemas.equipado) D.gemas.equipado = ad.id; mp.premio = ad.id; }
+    save();
+    toast('💎 ¡Misión cumplida! ' + (ad ? 'Gemys ganó: ' + ad.nombre : '+' + PM().fragmentos_por_principal + ' 💠'));
+    return mp;
+  }
+
+  /* ---------- bloques de interfaz de misiones ---------- */
+  function bloqueMisiones() {
+    const f = hoy(), fr = franjaActual(), mp = asegurarPrincipal();
+    asegurarMisiones();
+    const prog = Math.min(progresoPrincipal(mp), mp.meta), pct = Math.round(100 * prog / mp.meta);
+    const chk = checkinDe(f), pedirChk = !chk && horaActual() >= 5 && horaActual() < C.checkin.hasta && !D.checkin_omitido.includes(f);
+    let html = '<div class="panel misiones">' +
+      '<button class="mp" id="mp"><span class="row between"><span class="small gold-t">💎 Misión de la semana</span><span class="tiny">' + (mp.completada ? '✓ Cumplida' : prog + '/' + mp.meta) + '</span></span>' +
+      '<b>' + esc(principalDef(mp).titulo) + '</b><span class="barra-p"><i style="width:' + pct + '%"></i></span>' +
+      '<small>' + esc(textoPrincipal(mp)) + '</small></button>';
+    if (pedirChk) {
+      html += '<div class="chk"><p class="small"><b>' + esc(C.checkin.titulo) + '</b> <span class="tiny">· opcional</span></p><div class="chk-ops">' +
+        C.checkin.opciones.map(o => '<button class="pill sm2" data-chk="' + o.estado + '">' + o.emoji + ' ' + esc(o.texto) + '</button>').join('') +
+        '</div><button class="link tiny" id="chkno">Omitir</button></div>';
+    } else {
+      const mv = misionesVisibles(), vis = mv.vis;
+      html += '<div class="secs">' + (vis.length ? vis.map(m => {
+        const d = misionPorId(m.id), frn = C.franjas.find(x => x.id === m.franja);
+        const puede = !m.hecha && (m.opciones || []).length > 1;
+        return '<div class="sec' + (m.hecha ? ' ok' : '') + '"><span class="e" aria-hidden="true">' + esc(d.emoji || '💠') + '</span>' +
+          '<span class="t">' + esc(conDestino(d.texto)) + '<small>' + esc(frn ? frn.nombre : '') + ' · +' + PM().fragmentos_por_mision + ' 💠' +
+          (puede ? ' · <button class="link-in" data-swap="' + m.franja + '">Otra</button>' : '') + '</small></span>' +
+          '<button class="pill sm' + (m.hecha ? ' hecho' : '') + '" data-m="' + m.franja + '">' + (m.hecha ? '✓' : 'Hecha') + '</button></div>';
+      }).join('') : '<p class="tiny">Registra tu primer día para recibir misiones.</p>');
+      const sig = C.franjas[idxFranja(fr.id) + 1], partes = [];
+      if (mv.hechas) partes.push('✓ ' + mv.hechas + (mv.hechas === 1 ? ' hecha' : ' hechas') + ' hoy');
+      if (sig) partes.push('🔒 Nueva misión a las ' + horaTxt(sig.desde));
+      if (partes.length) html += '<p class="tiny prox">' + partes.join(' · ') + '</p>';
+      html += '</div>';
+    }
+    return html + '</div>';
+  }
+  function enlazarMisiones(rehacer) {
     const f = hoy();
-    let r = D.retos.find(x => x.fecha === f);
-    if (r) return r;
-    if (!D.registros.length) return null;
-    const res = calcular(f) || (D.semanas.length ? D.semanas[D.semanas.length - 1] : null);
-    if (!res) return null;
-    const msg = generarMensaje({ fecha: f, resultado: res, patrones: patronesActivos(f) });
-    if (!msg.reto_id) return null;
-    r = { fecha: f, id: msg.reto_id, opciones: msg.opciones, tag: retoPorId(msg.reto_id).tag, cumplido: false, cambios: 0 };
-    D.retos.push(r); save();
-    return r;
-  }
-  function cambiarReto(r) {
-    const ops = r.opciones || [r.id]; if (ops.length < 2) return;
-    r.id = ops[(ops.indexOf(r.id) + 1) % ops.length]; r.tag = retoPorId(r.id).tag; r.cumplido = false; r.cambios = (r.cambios || 0) + 1; save();
-  }
-  const retoPorId = id => C.retos.find(r => r.id === id) || {};
-  function textoReto(id) {
-    const t = retoPorId(id).texto || '';
-    const dest = D.perfil.destino && D.perfil.ruta_proposito !== 'explorar' ? D.perfil.destino.charAt(0).toLowerCase() + D.perfil.destino.slice(1) : C.parametros.retos.destino_por_defecto;
-    return t.replace('{destino}', dest);
-  }
-  function bloqueReto(reto, conBotones) {
-    if (!reto) return '';
-    const n = (reto.opciones || []).length;
-    return '<div class="panel gold reto"><p class="small gold-t">💎 Reto de hoy</p>' +
-      '<p class="rt">' + esc(textoReto(reto.id)) + '</p>' +
-      '<div class="row between">' +
-        (n > 1 && !reto.cumplido ? '<button class="link small gold-t" id="otro">Otro reto (' + ((reto.opciones.indexOf(reto.id) + 1) || 1) + '/' + n + ')</button>' : '<span></span>') +
-        (conBotones ? '<button class="pill' + (reto.cumplido ? ' hecho' : '') + '" id="reto">' + (reto.cumplido ? '✓ Cumplido' : 'Lo hice') + '</button>' : '') +
-      '</div></div>';
+    app.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => {
+      const m = D.misiones.find(x => x.fecha === f && x.franja === b.dataset.m); if (!m) return;
+      marcarMision(m); if (m.hecha) toast('+' + PM().fragmentos_por_mision + ' 💠 fragmento'); rehacer();
+    }));
+    app.querySelectorAll('[data-swap]').forEach(b => b.addEventListener('click', () => {
+      const m = D.misiones.find(x => x.fecha === f && x.franja === b.dataset.swap); if (m) { cambiarMision(m); rehacer(); }
+    }));
+    app.querySelectorAll('[data-chk]').forEach(b => b.addEventListener('click', () => {
+      const c = C.checkin.opciones.find(o => o.estado === b.dataset.chk);
+      D.checkins = D.checkins.filter(x => x.fecha !== f); D.checkins.push({ fecha: f, hora: hora(), estado: c.estado, carta: c.id }); save();
+      toast(c.estado === 'agotado' ? 'Gemys te preparó misiones para resistir mejor hoy' : 'Listo, misiones del día'); rehacer();
+    }));
+    const no = app.querySelector('#chkno');
+    if (no) no.addEventListener('click', () => { D.checkin_omitido.push(f); save(); rehacer(); });
+    const mpb = app.querySelector('#mp'); if (mpb) mpb.addEventListener('click', gemys);
   }
 
   /* ---------- niveles de gema y avatar ---------- */
@@ -308,7 +429,8 @@
       nivel: nivelDe(sem.M), M: sem.M, frena, frase,
       animo: sem.M >= 60 ? 'feliz' : sem.M >= 45 ? 'bien' : sem.M >= 30 ? 'tranquila' : 'baja',
       dormida: !!dormido, compania: sem.V >= hi, sola: sem.V < lo, rumbo: sem.P >= hi, base: sem.E >= hi ? 'firme' : sem.E < lo ? 'floja' : 'normal',
-      brillos: sem.M >= 75 ? 4 : sem.M >= 60 ? 3 : sem.M >= 45 ? 2 : sem.M >= 30 ? 1 : 0
+      brillos: sem.M >= 75 ? 4 : sem.M >= 60 ? 3 : sem.M >= 45 ? 2 : sem.M >= 30 ? 1 : 0,
+      adorno: D.gemas ? D.gemas.equipado : null
     };
   }
   function avatarSVG(st, size) {
@@ -329,12 +451,18 @@
       : st.base === 'floja' ? '<g transform="rotate(-7 0 60)"><ellipse cx="0" cy="62" rx="34" ry="5" fill="none" stroke="rgba(19,39,42,.3)" stroke-width="2" stroke-dasharray="4 4"/></g>'
       : '<ellipse cx="0" cy="60" rx="36" ry="6" fill="rgba(19,39,42,.15)"/>';
     const compania = st.compania ? '<g transform="translate(60 34) scale(.36)">' + gem('#E3C276') + '</g>' : st.sola ? '<circle cx="-62" cy="30" r="10" fill="none" stroke="rgba(19,39,42,.35)" stroke-width="2" stroke-dasharray="3 3"/>' : '';
-    const rumbo = st.rumbo ? '<path d="M0 -42 V-70" stroke="#C9A24A" stroke-width="3" stroke-linecap="round"/><path d="M1 -70 L20 -63 L1 -56Z" fill="#C9A24A"/>' : '';
+    const fx = st.adorno === 'corona' ? 30 : 0;
+    const rumbo = st.rumbo ? '<path d="M' + fx + ' -40 V-70" stroke="#C9A24A" stroke-width="3" stroke-linecap="round"/><path d="M' + (fx + 1) + ' -70 L' + (fx + 20) + ' -63 L' + (fx + 1) + ' -56Z" fill="#C9A24A"/>' : '';
+    const ad = st.adorno;
+    const aura = ad === 'aura' ? '<circle cx="0" cy="2" r="58" fill="none" stroke="#E3C276" stroke-width="5" opacity=".55"/><circle cx="0" cy="2" r="66" fill="none" stroke="#E3C276" stroke-width="2" opacity=".35"/>' : '';
+    const adorno = ad === 'corona' ? '<path d="M-20 -40 L-22 -60 L-10 -50 L0 -64 L10 -50 L22 -60 L20 -40Z" fill="#E3C276" stroke="#A57A1C" stroke-width="2" stroke-linejoin="round"/><circle cx="0" cy="-48" r="3" fill="#4FB8B5"/>'
+      : ad === 'gafas' ? '<circle cx="-12" cy="-3" r="9" fill="rgba(255,255,255,.15)" stroke="' + ink + '" stroke-width="2.5"/><circle cx="12" cy="-3" r="9" fill="rgba(255,255,255,.15)" stroke="' + ink + '" stroke-width="2.5"/><path d="M-3 -4 h6" stroke="' + ink + '" stroke-width="2.5"/>'
+      : ad === 'mono' ? '<g transform="translate(-30 -38) rotate(-18)"><path d="M0 0 L-14 -9 L-14 9Z M0 0 L14 -9 L14 9Z" fill="#E36F8F"/><circle r="4" fill="#C44B6E"/></g>' : '';
     const zz = st.dormida ? '<text x="34" y="-46" font-size="16" font-weight="700" fill="#7F8F90">z</text><text x="46" y="-60" font-size="12" font-weight="700" fill="#7F8F90">z</text>' : '';
     return '<svg viewBox="-80 -82 160 152" width="' + size + '" height="' + Math.round(size * 0.95) + '" role="img" aria-label="Tu gema ' + esc(st.nivel.nombre) + '">' +
-      base + rumbo + '<g class="cuerpo"' + (st.animo === 'baja' ? ' opacity=".82"' : '') + '>' + gem(col) + ojos + boca + '</g>' + compania + brillos + zz + '</svg>';
+      aura + base + rumbo + '<g class="cuerpo"' + (st.animo === 'baja' ? ' opacity=".82"' : '') + '>' + gem(col) + ojos + boca + adorno + '</g>' + compania + brillos + zz + '</svg>';
   }
-  function bloqueAvatar(sem, reg, res, frase, dims) {
+  function bloqueAvatar(sem, reg, res, frase) {
     const st = estadoAvatar(sem, reg), sig = siguienteNivel(st.M);
     const falta = sig ? Math.max(1, puntajeDeM(sig.min) - sem.puntaje) : 0;
     const d = C.dimensiones.find(x => x.id === st.frena);
@@ -344,8 +472,7 @@
       '<p class="burbuja"><span class="quien">Gemys</span>' + esc(frase || st.frase) + '</p>' +
       '<p class="nivel">' + esc(st.nivel.nombre) + (delta != null ? ' <span class="delta ' + (delta >= 0 ? 'up' : 'down') + '">' + (delta >= 0 ? '+' : '') + delta + '</span>' : '') + '</p>' +
       '<p class="small muted">' + (sig ? 'Faltan <b>' + falta + '</b> para ' + esc(sig.nombre) : 'Nivel máximo') + ' · ' + sem.puntaje + ' pts' +
-        (d && sig ? ' · Frena: <b>' + esc(d.nombre) + '</b>' : '') + '</p>' +
-      (dims ? '<div class="minis">' + dims + '</div>' : '') + '</div>';
+        (d && sig ? ' · Frena: <b>' + esc(d.nombre) + '</b>' : '') + '</p></div>';
   }
 
   /* ---------- exportación ---------- */
@@ -353,7 +480,7 @@
   const cel = v => { const s = String(v == null ? '' : v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const csv = filas => '﻿' + filas.map(f => f.map(cel).join(';')).join('\r\n');
   function csvDiario() {
-    const p = D.perfil, h = ['id_probador', 'apodo', 'version_catalogo', 'fecha', 'inicio', 'fin', 'segundos', 'dimension', 'mazo', 'carta', 'tipo', 'valor'];
+    const p = D.perfil, h = ['id_probador', 'apodo', 'version_catalogo', 'fecha', 'inicio', 'fin', 'segundos', 'dimension', 'mazo', 'carta', 'tipo', 'valor', 'detalle'];
     const filas = [h];
     D.registros.forEach(r => r.cartas.forEach(c => {
       const x = IDX[c.carta]; const v = x && x.tipo === 'P' ? x.card.valor : '';
@@ -363,7 +490,10 @@
       const x = IDX[c.carta]; const v = x && x.card.valor != null ? x.card.valor : '';
       filas.push([p.id_probador, p.apodo, r.version_catalogo, r.fecha, '', '', '', c.mazo.split('-')[0] === 'ESB' ? 'E' : 'S', c.mazo, c.carta, 'R', num(v)]);
     }));
-    D.retos.forEach(t => filas.push([p.id_probador, p.apodo, C.version, t.fecha, '', '', '', (retoPorId(t.id).dimension || ''), 'RETO', t.id, 'T', t.cumplido ? 1 : 0]));
+    D.retos.forEach(t => filas.push([p.id_probador, p.apodo, C.version, t.fecha, '', '', '', '', 'RETO', t.id, 'T', t.cumplido ? 1 : 0, 'v1.1']));
+    D.checkins.forEach(c => filas.push([p.id_probador, p.apodo, C.version, c.fecha, c.hora || '', '', '', 'S', 'CHECKIN', c.carta, 'C', '', c.estado]));
+    D.misiones.forEach(m => filas.push([p.id_probador, p.apodo, C.version, m.fecha, '', '', '', misionPorId(m.id).dimension || '', 'MISION', m.id, 'M', m.hecha ? 1 : 0, m.franja + (m.cambios ? ' · cambios ' + m.cambios : '')]));
+    D.principales.forEach(m => filas.push([p.id_probador, p.apodo, C.version, m.inicio, '', '', '', principalDef(m).dimension || '', 'PRINCIPAL', m.id, 'MP', m.completada ? 1 : 0, m.semana + ' · ' + Math.min(progresoPrincipal(m), m.meta) + '/' + m.meta]));
     return csv(filas);
   }
   function csvSemanal() {
@@ -489,24 +619,26 @@
   function inicio() {
     const f = hoy(), reg = regDe(f), res = D.registros.length ? calcular(f) : null;
     const sem = res || (D.semanas.length ? D.semanas[D.semanas.length - 1] : null);
-    const ra = rachaVigente(), reto = retoDeHoy();
+    const ra = rachaVigente();
     const pats = reg ? patronesActivos(f) : [];
     const pm = pats.length ? C.mensajes_patron[pats[0]] : null;
     const revPend = !ultimaRevision() || diffDays(ultimaRevision().fecha, f) >= 7 || (parse(f).getDay() === 0 && ultimaRevision().fecha !== f);
     const sinCopia = D.registros.length >= 3 && (!D.exportado || diffDays(D.exportado, f) >= 7);
+    const misiones = bloqueMisiones();
+    const chk = checkinDe(f);
     let frase = null;
     if (ra.rota) frase = 'Nuestra racha se reinició, pero tu progreso sigue intacto. Hoy empezamos una nueva.';
+    else if (chk && chk.estado === 'agotado' && !reg && horaActual() < 15) frase = 'Hoy amaneciste agotado. Te dejé misiones cortas para resistir mejor.';
     else if (pm) frase = pm.titulo + '. ' + pm.texto.replace(/^Reto:\s*/, '').replace(/^./, c => c.toUpperCase());
     else if (sinCopia && reg) frase = 'Hagamos una copia de tus datos: toca 💾 abajo.';
-    const dims = C.dimensiones.map(d => '<span class="mini"><span aria-hidden="true">' + (sem ? cara(sem[d.id]) : '·') + '</span><small>' + esc(d.nombre) + '</small></span>').join('');
     const icono = (id, emo, txt, punto) => '<button class="ico" id="' + id + '" aria-label="' + txt + '"><span aria-hidden="true">' + emo + '</span><small>' + txt + '</small>' + (punto ? '<i class="badge"></i>' : '') + '</button>';
     render(
       '<div class="top"><span class="brand"><i aria-hidden="true"></i>Hola, ' + esc(D.perfil.apodo) + '</span>' +
-        '<span class="chip gold" title="Racha y escudos">🔥 ' + ra.dias + ' · 🛡️ ' + D.racha.escudos + (D.racha.pausa ? ' · ⏸️' : '') + '</span></div>' +
-      (sem ? bloqueAvatar(sem, reg, res, frase, dims)
-           : '<div class="panel gemabox"><div class="avatar">' + avatarSVG({ nivel: C.niveles[0], animo: 'bien', brillos: 0, base: 'normal' }, 168) + '</div>' +
+        '<span class="chip gold" title="Racha, escudos y fragmentos">🔥 ' + ra.dias + ' · 🛡️ ' + D.racha.escudos + ' · 💠 ' + D.gemas.fragmentos + (D.racha.pausa ? ' · ⏸️' : '') + '</span></div>' +
+      (sem ? bloqueAvatar(sem, reg, res, frase)
+           : '<div class="panel gemabox"><button class="avatar" id="avatar" aria-label="Gemys">' + avatarSVG({ nivel: C.niveles[0], animo: 'bien', brillos: 0, base: 'normal', adorno: D.gemas.equipado }, 168) + '</button>' +
              '<p class="burbuja"><span class="quien">Gemys</span>¡Hola! Soy Gemys, tu gema. Registra tu primer día y te muestro en qué nivel empezamos.</p></div>') +
-      bloqueReto(reto, true) +
+      misiones +
       '<div class="barra">' +
         '<button class="btn' + (reg ? ' sec' : '') + '" id="reg">' + (reg ? '✓ Editar hoy' : 'Registrar hoy') + '</button>' +
         icono('rev', '🗓️', 'Revisión', revPend) + icono('dat', '💾', 'Datos', sinCopia) + icono('ayu', '🛟', 'Ayuda', false) + '</div>');
@@ -515,9 +647,46 @@
     on('#rev', 'click', () => revision());
     on('#dat', 'click', datos);
     on('#ayu', 'click', () => ayuda(inicio));
-    on('#reto', 'click', () => { reto.cumplido = !reto.cumplido; save(); if (reto.cumplido) toast('💎 ¡Reto cumplido!'); inicio(); });
-    on('#otro', 'click', () => { cambiarReto(reto); inicio(); });
-    on('#avatar', 'click', e => { const b = e.currentTarget; b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop'); });
+    on('#avatar', 'click', gemys);
+    enlazarMisiones(inicio);
+  }
+
+  /* ---------- pantalla 8: Gemys (misión principal, fragmentos, escudos y adornos) ---------- */
+  function gemys() {
+    const f = hoy(), res = D.registros.length ? calcular(f) : null, sem = res || (D.semanas.length ? D.semanas[D.semanas.length - 1] : null);
+    const mp = asegurarPrincipal(), prog = Math.min(progresoPrincipal(mp), mp.meta), G = D.gemas, P = PM(), PR = C.parametros.racha;
+    const st = sem ? estadoAvatar(sem, regDe(f)) : { nivel: C.niveles[0], animo: 'bien', brillos: 0, base: 'normal', adorno: G.equipado };
+    const puedeEscudo = G.fragmentos >= P.costo_escudo && D.racha.escudos < PR.max_escudos;
+    const dims = C.dimensiones.map(d => '<span class="mini"><span aria-hidden="true">' + (sem ? cara(sem[d.id]) : '·') + '</span><small>' + esc(d.nombre) + '</small></span>').join('');
+    const hechasSem = D.misiones.filter(x => x.hecha && isoWeek(x.fecha) === isoWeek(f)).length;
+    render(
+      '<div class="top"><button class="back" id="back" aria-label="Volver">←</button>' + brand() + '<span class="chip gold">💠 ' + G.fragmentos + '</span></div>' +
+      '<div class="panel gemabox"><div class="avatar hop">' + avatarSVG(st, 150) + '</div>' +
+        '<p class="nivel">Gemys · ' + esc(st.nivel.nombre) + '</p>' + (sem ? '<div class="minis">' + dims + '</div>' : '') + '</div>' +
+      '<div class="panel gold"><div class="row between"><p class="small gold-t">💎 Misión de la semana</p><span class="tiny">' + (mp.completada ? '✓ Cumplida' : prog + ' de ' + mp.meta) + '</span></div>' +
+        '<p style="font-weight:700;margin-top:2px">' + esc(principalDef(mp).titulo) + '</p><p class="small muted">' + esc(textoPrincipal(mp)) + '</p>' +
+        '<span class="barra-p" style="margin-top:8px"><i style="width:' + Math.round(100 * prog / mp.meta) + '%"></i></span>' +
+        '<p class="tiny" style="margin-top:6px">Premio: +' + P.fragmentos_por_principal + ' 💠 y un adorno nuevo para Gemys. Misiones secundarias cumplidas esta semana: ' + hechasSem + '.</p></div>' +
+      '<div class="panel"><div class="row between"><p class="small"><b>Escudo para tu racha</b><br><span class="muted">🛡️ ' + D.racha.escudos + ' de ' + PR.max_escudos + ' · cuesta ' + P.costo_escudo + ' 💠</span></p>' +
+        '<button class="pill' + (puedeEscudo ? '' : ' off') + '" id="esc">Canjear</button></div></div>' +
+      '<p class="lab">Adornos de Gemys</p><div class="mazo dos ador">' + C.adornos.map(a => {
+        const tiene = G.adornos.includes(a.id), usa = G.equipado === a.id;
+        return '<button type="button" class="carta" data-ad="' + a.id + '" aria-pressed="' + usa + '"><span class="t">' + esc(a.nombre) + '</span><span class="tiny">' +
+          (usa ? 'En uso · toca para quitar' : tiene ? 'Toca para usar' : a.costo + ' 💠') + '</span></button>';
+      }).join('') + '</div>' +
+      '<p class="tiny">Los fragmentos se ganan con misiones secundarias. No suben el puntaje: son para Gemys y tu racha.</p>');
+    on('#back', 'click', inicio);
+    on('#esc', 'click', () => {
+      if (D.racha.escudos >= PR.max_escudos) return toast('Ya tienes el máximo de escudos');
+      if (G.fragmentos < P.costo_escudo) return toast('Te faltan ' + (P.costo_escudo - G.fragmentos) + ' 💠');
+      G.fragmentos -= P.costo_escudo; D.racha.escudos += 1; save(); toast('🛡️ Escudo canjeado'); gemys();
+    });
+    on('[data-ad]', 'click', e => {
+      const a = C.adornos.find(x => x.id === e.currentTarget.dataset.ad);
+      if (G.adornos.includes(a.id)) { G.equipado = G.equipado === a.id ? null : a.id; save(); return gemys(); }
+      if (G.fragmentos < a.costo) return toast('Te faltan ' + (a.costo - G.fragmentos) + ' 💠');
+      G.fragmentos -= a.costo; G.adornos.push(a.id); G.equipado = a.id; save(); toast('✨ ' + a.nombre + ' para Gemys'); gemys();
+    });
   }
 
   /* ---------- pantalla 3: registro (6 mazos) ---------- */
@@ -563,13 +732,14 @@
     else { D.registros.push(r); D.registros.sort((a, b) => a.fecha < b.fecha ? -1 : 1); }
     const rac = prev ? { escudoGanado: false, escudosUsados: 0 } : avanzarRacha(f);
     actualizarSemana(); save();
-    const reto = retoDeHoy();
     tmp = null;
-    cierre(r, rac, reto, !!prev);
+    revisarPrincipal();
+    cierre(r, rac, !!prev);
   }
 
   /* ---------- pantalla 4: cierre ---------- */
-  function cierre(r, rac, reto, editado) {
+  function cierre(r, rac, editado) {
+    const mp = asegurarPrincipal(), prog = Math.min(progresoPrincipal(mp), mp.meta);
     const pats = patronesActivos(r.fecha), pm = pats.length ? C.mensajes_patron[pats[0]] : null;
     render(
       '<div class="top">' + brand() + '<span></span></div><div class="spacer"></div>' +
@@ -579,10 +749,11 @@
       (rac.escudoGanado ? '<div class="panel gold small" style="text-align:center">🛡️ Ganaste un escudo: protege tu racha si un día no alcanzas a registrar.</div>' : '') +
       (rac.escudosUsados ? '<div class="panel gold small" style="text-align:center">🛡️ Usaste ' + rac.escudosUsados + ' escudo' + (rac.escudosUsados > 1 ? 's' : '') + ' y tu racha sigue viva.</div>' : '') +
       (pm ? '<div class="panel"><p class="small" style="font-weight:650">' + esc(pm.titulo) + '</p><p class="small muted" style="margin-top:4px">' + esc(pm.texto) + '</p></div>' : '') +
-      bloqueReto(reto, false) +
+      '<div class="panel gold"><div class="row between"><p class="small gold-t">💎 ' + esc(principalDef(mp).titulo) + '</p><span class="tiny">' + (mp.completada ? '✓ Cumplida' : prog + ' de ' + mp.meta) + '</span></div>' +
+        '<span class="barra-p" style="margin-top:8px"><i style="width:' + Math.round(100 * prog / mp.meta) + '%"></i></span>' +
+        '<p class="tiny" style="margin-top:6px">Mañana Gemys te tendrá misiones nuevas desde las 5 a. m.</p></div>' +
       '<div class="spacer"></div><button class="btn" id="ok">Ir al inicio</button>');
     on('#ok', 'click', inicio);
-    on('#otro', 'click', () => { cambiarReto(reto); cierre(r, { escudoGanado: false, escudosUsados: 0 }, reto, editado); });
   }
 
   /* ---------- pantalla 5: revisión semanal ---------- */
@@ -669,7 +840,7 @@
       try {
         const x = JSON.parse(fr.result);
         if (!x || x.version !== 1 || !x.perfil || !x.perfil.id_probador || !Array.isArray(x.registros)) throw new Error('formato');
-        const base = nuevo(); D = Object.assign(base, x); D.racha = Object.assign(nuevo().racha, x.racha || {});
+        D = migrar(x); D.racha = Object.assign(nuevo().racha, x.racha || {});
         save(); toast('Copia restaurada · ' + D.perfil.id_probador); inicio();
       } catch (e) { toast('Ese archivo no es una copia válida de Logemys'); if (desdeBienvenida) bienvenida(); }
     };
@@ -707,7 +878,7 @@
       return;
     }
     D = load();
-    if (D && D.perfil) inicio(); else { D = null; bienvenida(); }
+    if (D && D.perfil) { migrar(D); inicio(); } else { D = null; bienvenida(); }
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   }
   window.addEventListener('pageshow', e => { if (e.persisted && D && D.perfil && !tmp) inicio(); });
